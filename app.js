@@ -4,8 +4,10 @@ const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g
 const eur=c=>(Math.round(c)/100).toLocaleString('pt-PT',{style:'currency',currency:'EUR'}), num=n=>n.toLocaleString('pt-PT',{maximumFractionDigits:3});
 const pad=n=>String(n).padStart(2,'0'), today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const TXT={compra:['Nova compra','Editar compra','Compra'],venda:['Nova venda','Editar venda','Venda'],despesa:['Nova despesa','Editar despesa','Despesa']};
+const MANY={compra:['compra','compras','Registar compra'],venda:['venda','vendas','Registar venda'],despesa:['despesa','despesas','Registar despesa']};
 const FIELDS=['product','qty','mode','value','date','sale'];
 const host=window.claude?.use?window.claude:window.Loja;
+let kind='compra';
 let metas=new Map(),prod=null,shot=null,auto='',autoSale='';
 let regs=[],ready=false,col=null,downloads=null,period=today().slice(0,7),edit=null,dateTouched=false,undo=null,tTimer,busy=false;
 
@@ -17,6 +19,7 @@ const face=p=>{const f=metas.get(p.key)?.photo;return `<i class="face f${hue(p.k
 const priceOf=k=>{const v=metas.get(k)?.price;return Number.isInteger(v)&&v>=0?v:null},dec=c=>(c/100).toFixed(2).replace('.',',');
 function fill(){if(host?.photos&&!$('v-produtos').hidden)document.querySelectorAll('[data-photo]').forEach(el=>{const p=el.dataset.photo;el.removeAttribute('data-photo');host.photos.get(p).then(u=>{const i=new Image();i.alt='';i.onload=()=>el.replaceChildren(i);i.src=u}).catch(()=>el.setAttribute('data-photo',p))})}
 const ICON={compra:'<path d="M4 8h16l-1.5 12h-13zM8.5 8a3.5 3.5 0 0 1 7 0"/>',venda:'<path d="M12 19V5M6 11l6-6 6 6"/>',despesa:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>'};
+for(const id of ['reg','kinds'])$(id).innerHTML=Object.keys(TXT).map(t=>`<button type="button" class="kind" data-new="${t}" disabled><i class="ic ${t}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[t]}</svg></i><span>${TXT[t][2]}</span></button>`).join('');
 const day=d=>{const t=today();if(d===t)return'Hoje';const y=new Date();y.setDate(y.getDate()-1);if(d===y.getFullYear()+'-'+pad(y.getMonth()+1)+'-'+pad(y.getDate()))return'Ontem';const [a,m,g]=d.split('-');return new Date(+a,m-1,+g).toLocaleDateString('pt-PT',{weekday:'long',day:'numeric',month:'long'})};
 const moves=l=>{let last='';return l.map(r=>{const h=r.date!==last?`<h3>${esc(day(r.date))}</h3>`:'';last=r.date;
   return h+`<button class="mv" data-edit="${esc(r.id)}"><i class="ic ${r.type}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[r.type]}</svg></i><span><b>${esc(r.product)}</b><small>${TXT[r.type][2]}${r.type==='despesa'?'':`, ${num(r.qty)} × ${eur(r.total/r.qty)}`}</small></span><strong class="${r.type}">${r.type==='venda'?'+':'−'}${eur(r.total)}</strong></button>`}).join('')};
@@ -52,8 +55,10 @@ function render(){
     <dl><div><dt>Custo/un.</dt><dd>${p.unitCost===null?'–':eur(p.unitCost)}</dd></div><div><dt>${fc?'Preço de venda':'Venda/un.'}</dt><dd>${p.unitSale===null?'–':eur(p.unitSale)}</dd></div><div><dt>Lucro/un.</dt><dd class="${loss?'neg':''}">${p.unitProfit===null?'–':eur(p.unitProfit)}</dd></div><div><dt>Lucro total</dt><dd class="${p.profit<0?'neg':''}">${p.soldQty?eur(p.profit):'–'}</dd></div></dl>${host?.change&&pv===null?`<button class="sell ask" data-prod="${esc(p.key)}" data-ask="1">Pôr preço de venda</button>`:''}</article>`}).join('')
     ||`<p class="empty">${qp?'Nenhum produto com esse nome.':'Os produtos aparecem aqui quando registares a primeira compra.'}</p>`;
   fill();
-  const all=Calc.order(regs).filter(r=>r.date.startsWith(period)).reverse(),l=all.filter(r=>!q||Calc.key(r.product+' '+TXT[r.type][2]).includes(q));
-  $('list').innerHTML=moves(l)||`<p class="empty">${q?'Nada encontrado.':'Sem movimentos neste período.'}</p>`;
+  const all=Calc.order(regs).filter(r=>r.date.startsWith(period)).reverse(),own=all.filter(r=>r.type===kind),l=own.filter(r=>!q||Calc.key(r.product).includes(q)),[one,many,add]=MANY[kind];
+  document.querySelectorAll('[data-kind]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.kind===kind));
+  $('kSum').innerHTML=`<div><small>${own.length} ${own.length===1?one:many}</small><strong>${eur(own.reduce((s,r)=>s+r.total,0))}</strong></div><button class="go" data-new="${kind}">${add}</button>`;
+  $('list').innerHTML=moves(l)||`<p class="empty">${q?'Nada encontrado.':`Sem ${many} neste período.`}</p>`;
   $('recent').innerHTML=moves(all.slice(0,5))||(regs.length?'<p class="empty">Sem movimentos neste período.</p>':'<div class="empty"><p>Começa pela primeira compra: o produto, quantos compraste e quanto pagaste.</p><button class="go" data-new="compra">Registar compra</button></div>');
   $('names').innerHTML=[...new Map(regs.filter(r=>r.type!=='despesa').map(r=>[Calc.key(r.product),r.product]).reverse())].map(([,n])=>`<option value="${esc(n)}">`).join('');
 }
@@ -62,7 +67,7 @@ function show(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.sli
 function shift(d){if(period.length===4)period=String(+period+d);else{const [y,m]=period.split('-');const t=new Date(+y,m-1+d,1);period=t.getFullYear()+'-'+pad(t.getMonth()+1)}render()}
 
 function openForm(type,r,fields){
-  edit={type,id:r?.id||null};dateTouched=!!r;$('seg').hidden=!!r;$('del').hidden=!r;document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.type===type));
+  edit={type,id:r?.id||null};dateTouched=!!r;$('del').hidden=!r;
   $('dT').textContent=TXT[type][r?1:0];const d=type==='despesa';
   $('qtyRow').hidden=d;$('saleRow').hidden=type!=='compra'||!host?.change;$('lProd').textContent=d?'Descrição':'Produto';$('product').placeholder=d?'Ex.: renda, portes, sacos':'';
   if(d)$('product').removeAttribute('list');else $('product').setAttribute('list','names');
@@ -112,7 +117,7 @@ async function submit(ev){
   if(s)return fail(`Stock insuficiente de “${s.product}” (em falta: ${num(s.qty)}) em ${s.date.split('-').reverse().join('/')}. Regista primeiro a compra ou corrige a quantidade.`);
   busy=true;$('save').disabled=true;
   const pk=Calc.key(product),price=type==='compra'?sale:type==='venda'&&!id&&priceOf(pk)===null?Math.round(total/qty):null;
-  try{if(host?.change&&price!==null&&price!==priceOf(pk))await host.change(m=>{m.set(ref.id,{...body,id:ref.id});setMeta(m,product,{price})},'Guardar registo');else await ref.set(body);$('dlg').close();period=date.slice(0,period.length);render();const k=Calc.key(product);if(type==='compra'&&!id&&host?.change&&(!metas.get(k)?.photo||priceOf(k)===null))toast('Compra guardada',()=>openProduct(k),priceOf(k)===null?'Pôr preço':'Pôr foto');else toast(TXT[type][2]+' guardada')}
+  try{if(host?.change&&price!==null&&price!==priceOf(pk))await host.change(m=>{m.set(ref.id,{...body,id:ref.id});setMeta(m,product,{price})},'Guardar registo');else await ref.set(body);$('dlg').close();kind=type;period=date.slice(0,period.length);render();const k=Calc.key(product);if(type==='compra'&&!id&&host?.change&&(!metas.get(k)?.photo||priceOf(k)===null))toast('Compra guardada',()=>openProduct(k),priceOf(k)===null?'Pôr preço':'Pôr foto');else toast(TXT[type][2]+' guardada')}
   catch(e){fail(saveErr(e))}finally{busy=false;$('save').disabled=false}
 }
 async function del(id){
@@ -181,8 +186,9 @@ function restore(d){if(d?.period)period=d.period;pending=d?.edit?d:null;tryResto
 function tryRestore(){if(!pending||!ready)return;const p=pending,r=regs.find(r=>r.id===p.edit.id);pending=null;if(p.edit.id&&!r)return;openForm(p.edit.type,r,p.fields);dateTouched=p.dateTouched}
 
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
-  if(d.new)openForm(d.new==='auto'?(Calc.summary(regs,'9999').products.some(p=>p.stock>0)?'venda':'compra'):d.new);
-  else if(d.type){const f=Object.fromEntries(FIELDS.map(f=>[f,$(f).value]));const t=dateTouched;if(auto&&f.value===auto)f.value='';if((d.type==='despesa')!==(edit.type==='despesa'))f.product='';openForm(d.type,null,f);dateTouched=t}
+  if(b.id==='plus')$('kdlg').showModal();
+  else if(d.new){$('kdlg').close();openForm(d.new)}
+  else if(d.kind){kind=d.kind;$('q').value='';render()}
   else if(d.edit){const r=regs.find(r=>r.id===d.edit);if(r)openForm(r.type,r)}
   else if(d.sell){const p=Calc.summary(regs,'9999').products.find(p=>p.key===d.sell);if(p)openForm('venda',null,{product:p.name,qty:'1',mode:'un',value:'',date:today()})}
   else if(d.prod){openProduct(d.prod);if(d.ask)$('pPrice').focus()}
@@ -190,7 +196,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
 addEventListener('hashchange',show);show();
 document.querySelector('nav').addEventListener('click',e=>{const l=e.target.closest('a');if(l){e.preventDefault();const h=l.getAttribute('href');if(location.hash===h)scrollTo(0,0);else location.hash=h}});
 $('del').onclick=()=>del(edit.id);$('qp').oninput=render;
-for(const g of [$('dlg'),$('pdlg')])g.onclick=e=>{if(e.target===g&&!busy){const r=g.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)g.close()}};
+$('kCancel').onclick=()=>$('kdlg').close();
+for(const g of [$('dlg'),$('pdlg'),$('kdlg')])g.onclick=e=>{if(e.target===g&&!busy){const r=g.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)g.close()}};
 $('pdlg').oncancel=e=>{if(busy)e.preventDefault()};$('pCancel').onclick=()=>{if(!busy)$('pdlg').close()};$('pForm').onsubmit=saveProduct;
 $('pPrice').oninput=()=>{pErr();pCalc()};$('pCam').onchange=$('pFile').onchange=pick;$('pDel').onclick=()=>{shot=null;preview(null)};
 $('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);

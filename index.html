@@ -83,6 +83,9 @@ nav a[aria-current]{color:light-dark(#075439,#8ce8c4);background:light-dark(#d5f
 dialog{border:0;padding:10px 20px calc(22px + env(safe-area-inset-bottom,0px));background:var(--card);color:var(--ink);width:100%;max-width:520px;margin:auto auto 0;border-radius:28px 28px 0 0;max-height:94dvh;overflow:auto}
 dialog::backdrop{background:#06120dA6}dialog[open]{animation:up .28s cubic-bezier(.2,.9,.3,1)}@keyframes up{from{transform:translateY(60%)}}
 dialog::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:var(--rest);margin:0 auto 14px}
+.kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}.kind{background:var(--card);border-radius:20px;padding:14px 6px;display:grid;justify-items:center;gap:8px;font-size:16px}
+#kdlg .kind{background:var(--bg);padding:20px 6px}#kT{font-size:24px;font-weight:800}#kCancel{background:var(--bg);width:100%;min-height:50px;margin-top:12px}
+.tabs{margin-bottom:12px}.ksum{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.ksum .go{flex:none;padding:0 16px}
 #dT{font-size:24px;font-weight:800}
 form{display:grid;gap:14px;margin-top:14px}label{display:grid;gap:5px;font-weight:600;font-size:15px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -123,18 +126,19 @@ form input,form select{width:100%;min-height:52px;border:1px solid var(--line);b
 <main>
 <section id="v-inicio">
 <div class="hero"><div><small>Lucro</small><div id="fProfit">–</div><p id="sProfit">A carregar…</p></div><div id="bars" role="group" aria-label="Lucro por mês"></div></div>
+<div class="kinds" id="reg" role="group" aria-label="Registar"></div>
 <div class="trio"><div class="card"><small>Gastei</small><strong id="fSpent">–</strong><small id="sSpent"></small></div><div class="card"><small>Vendi</small><strong id="fSold">–</strong><small id="sSold"></small></div><div class="card wide"><div><small>Stock por vender</small><strong id="fStock">–</strong></div><small>Ao preço de custo</small></div></div>
 <div class="row sp"><h2>Últimos movimentos</h2></div><div class="moves" id="recent"></div>
 <div class="row sp"><button class="ghost" id="inst" hidden>Instalar no computador</button><button class="ghost" id="lock" hidden>Bloquear</button><button class="ghost" id="exit" hidden>Sair neste aparelho</button><small id="ver"></small></div>
 </section>
 <section id="v-produtos" hidden><input class="find" id="qp" type="search" placeholder="Procurar produto" aria-label="Procurar produto"><div id="prods"></div>
 <p class="foot">Toca num produto para mudar o nome, o preço de venda ou a foto. O custo é a média do que pagaste pelo stock disponível. A barra mostra que parte do preço de venda é custo (cinzento) e que parte é lucro (verde). O vermelho é o que ficou por recuperar quando vendes abaixo do custo.</p></section>
-<section id="v-movimentos" hidden><input class="find" id="q" type="search" placeholder="Procurar movimento" aria-label="Procurar movimentos"><div class="moves" id="list"></div>
+<section id="v-movimentos" hidden><div class="seg tabs" role="group" aria-label="Ver"><button data-kind="compra">Compras</button><button data-kind="venda">Vendas</button><button data-kind="despesa">Despesas</button></div><div class="card ksum" id="kSum"></div><input class="find" id="q" type="search" placeholder="Procurar" aria-label="Procurar nesta lista"><div class="moves" id="list"></div>
 <div class="row sp"><p class="foot" style="margin:0">Toca num movimento para o editar ou apagar.</p><button class="ghost" id="csv" hidden>Exportar CSV</button></div></section>
 </main></div>
-<nav aria-label="Principal"><div><a href="#inicio" id="t-inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Início</a><a href="#produtos" id="t-produtos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8zM7.5 8.5h.01"/></svg>Produtos</a><a href="#movimentos" id="t-movimentos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v15M3.500 7.500L7 4l3.500 3.500M17 20V5M13.500 16.500L17 20l3.500-3.500"/></svg>Movimentos</a></div><button id="plus" data-new="auto" aria-label="Registar" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Registar</span></button></nav>
+<nav aria-label="Principal"><div><a href="#inicio" id="t-inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Início</a><a href="#produtos" id="t-produtos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8zM7.5 8.5h.01"/></svg>Produtos</a><a href="#movimentos" id="t-movimentos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v15M3.500 7.500L7 4l3.500 3.500M17 20V5M13.500 16.500L17 20l3.500-3.500"/></svg>Movimentos</a></div><button id="plus" data-new="" aria-label="Registar" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Registar</span></button></nav>
+<dialog id="kdlg" aria-labelledby="kT"><h2 id="kT">O que queres registar?</h2><div class="kinds" id="kinds"></div><button type="button" id="kCancel">Cancelar</button></dialog>
 <dialog id="dlg" aria-labelledby="dT"><h2 id="dT"></h2><form id="form" novalidate>
-<div class="seg" id="seg" role="group" aria-label="Tipo"><button type="button" data-type="compra">Compra</button><button type="button" data-type="venda">Venda</button><button type="button" data-type="despesa">Despesa</button></div>
 <label><span id="lProd">Produto</span><input id="product" list="names" autocomplete="off" maxlength="120"></label><datalist id="names"></datalist>
 <div class="two" id="qtyRow"><label>Quantidade<input id="qty" inputmode="decimal" autocomplete="off"></label><label>O valor é<select id="mode"><option value="un">por unidade</option><option value="total">do total</option></select></label></div>
 <div class="two"><label><span id="lVal">Valor (€)</span><input id="value" inputmode="decimal" autocomplete="off"></label><label>Data<input id="date" type="date"></label></div>
@@ -147,6 +151,6 @@ form input,form select{width:100%;min-height:52px;border:1px solid var(--line);b
 <label>Nome do produto<input id="pName" autocomplete="off" maxlength="120"></label><label>Preço de venda por unidade (€)<input id="pPrice" inputmode="decimal" autocomplete="off" placeholder="Ex.: 15,00"></label><div id="pCalc" role="status" hidden></div><p id="pErr" role="alert" hidden></p>
 <div class="row"><button type="button" id="pCancel">Cancelar</button><button class="go" id="pSave" type="submit">Guardar</button></div></form></dialog>
 <div id="toast" role="status" hidden><span id="tMsg"></span><button id="tBtn">Anular</button></div>
-<script charset="utf-8" src="calc.js?v=6"></script>
-<script charset="utf-8" src="store.js?v=6"></script>
-<script charset="utf-8" src="app.js?v=6"></script></body></html>
+<script charset="utf-8" src="calc.js?v=7"></script>
+<script charset="utf-8" src="store.js?v=7"></script>
+<script charset="utf-8" src="app.js?v=7"></script></body></html>
