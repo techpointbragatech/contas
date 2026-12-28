@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-PT"><head><meta charset="utf-8">
+<title>Contas da loja</title>
+<meta name="claude:search" content="Aplicação para uma loja de revenda registar compras, vendas e despesas. Mostra o lucro, o que se gastou e vendeu por mês ou ano, com gráfico, preço de custo, margem e stock por produto. Parece uma app de telemóvel, com toldo às riscas verdes, cartões e separadores Início, Produtos e Movimentos. Também: gestão de stock, controlo de custos, livro de caixa.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; manifest-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0a6b4b"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contas">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef2ec,#0c1512);--card:light-dark(#fff,#16231e);--ink:light-dark(#14211b,#edf4f0);--soft:light-dark(#586860,#9db0a6);--line:light-dark(#dfe6e0,#273830);--green:#0a6b4b;--up:light-dark(#0a7a55,#4fd3a0);--red:light-dark(#c42f22,#ff8a7d);--sun:#ffc83d;--rest:light-dark(#d5ddd7,#33463d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Figtree,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:14px;font-weight:600;transition:transform .12s,background .15s}
+button:active{transform:scale(.97)}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+small{display:block;font-size:14px;color:var(--soft);font-weight:500}b{font-weight:700;overflow-wrap:anywhere}
+.go{background:var(--green);color:#fff;padding:0 22px;min-height:50px}.go:hover{background:#085a3f}
+.awn{height:calc(34px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);background:linear-gradient(var(--green),var(--green)) 0 0/100% env(safe-area-inset-top,0px) no-repeat;display:flex;margin-bottom:18px}
+@media(max-width:899px){.awn i:nth-child(n+14){display:none}}
+.awn i{flex:1;height:52px;background:#fff;border-radius:0 0 40px 40px;box-shadow:inset 0 -5px 0 #0001,0 4px 6px #00000014}.awn i:nth-child(odd){background:var(--green)}
+#app{max-width:1180px;margin:auto;padding:0 max(16px,env(safe-area-inset-left,0px)) calc(120px + env(safe-area-inset-bottom,0px))}
+header{padding:18px 0 14px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-size:30px;line-height:1.05;font-weight:800;letter-spacing:-.02em;margin:0}h2{font-size:20px;font-weight:700;margin:0}
+.row{display:flex;align-items:center;gap:8px}.row.sp{justify-content:space-between;flex-wrap:wrap;margin:28px 0 12px}
+.seg{display:flex;background:var(--rest);border-radius:14px;padding:3px}
+.seg button{flex:1;min-height:40px;padding:0 16px;border-radius:11px;color:var(--ink)}.seg [aria-pressed=true]{background:var(--card);box-shadow:0 1px 4px #0002}
+.per{justify-content:space-between;margin-bottom:12px}.per button,.ghost{background:var(--card);min-width:44px;padding:0 14px}
+#label{font-weight:700;font-size:18px}
+#note{background:var(--sun);color:#14211b;padding:12px 16px;border-radius:16px;margin:0 0 12px;font-weight:500}
+.hero{background:var(--green);color:#fff;border-radius:28px;padding:24px;display:grid;gap:20px}
+.hero small,.hero p{color:#e0f2ea;margin:0}
+#fProfit{font-size:clamp(44px,12vw,68px);font-weight:800;line-height:1.05;letter-spacing:-.03em;overflow-wrap:anywhere}
+#bars{display:flex;height:148px;gap:4px}
+#bars button{flex:1;padding:0;color:#fff;display:flex;flex-direction:column;border-radius:10px}#bars button:hover{background:#ffffff14}
+#bars span{position:relative;flex:1;width:100%;margin-top:6px}
+#bars i,#bars u{position:absolute;left:50%;transform:translateX(-50%)}
+#bars i{width:min(60%,28px);background:#7fc2a8;border-radius:5px 5px 0 0;min-height:0}#bars i.dn{border-radius:0 0 5px 5px;background:#ffab9f}#bars u{width:100%;height:1px;background:#ffffff4d}
+#bars .on i{background:var(--sun)}#bars small{padding:6px 0;font-size:13px;width:100%}#bars .on small{color:#fff;font-weight:800}
+.trio{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.card,article{background:var(--card);border-radius:22px;padding:18px}
+.card strong{display:block;font-size:clamp(21px,5.6vw,28px);font-weight:800;letter-spacing:-.02em;margin:2px 0;overflow-wrap:anywhere}
+.card.wide{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}
+.moves{background:var(--card);border-radius:22px;padding:6px 8px}
+.moves h3{font-size:14px;font-weight:600;color:var(--soft);margin:12px 10px 4px}.moves h3::first-letter{text-transform:uppercase}
+.mv{width:100%;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;padding:9px 10px}.mv:hover{background:var(--bg)}
+.mv strong{font-weight:700;white-space:nowrap}.mv strong.venda{color:var(--up)}
+.ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:light-dark(#fff0c7,#453819);color:light-dark(#6d4c00,#ffd772)}
+.ic.venda{background:light-dark(#d5f0e3,#15402f);color:var(--up)}.ic.despesa{background:light-dark(#fde0dc,#48231f);color:var(--red)}
+#prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
+.top{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center}.top b{font-size:18px}
+.sell{background:light-dark(#d5f0e3,#15402f);color:light-dark(#075439,#8ce8c4);padding:0 16px}
+.face{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:21px;color:#14211b;background:#ffc83d}
+.f1{background:#8fd6bb}.f2{background:#ffb09f}.f3{background:#a9cdf5}.f4{background:#f3b4d3}.f5{background:#d3dc7d}
+.split{display:flex;gap:2px;height:10px;margin-top:16px}.split i{background:var(--rest);border-radius:5px}.split .up,.split .dn{flex:1;background:var(--up)}.split .dn{background:var(--red)}
+article dl{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin:14px 0 0}dt{font-size:14px;color:var(--soft)}dd{margin:0;font-weight:700;font-size:17px}.neg{color:var(--red)}
+.empty{grid-column:1/-1;text-align:center;color:var(--soft);padding:28px 20px;margin:0}.empty p{margin:0 0 16px}
+.find{width:100%;min-height:50px;border:0;border-radius:16px;background:var(--card);padding:0 18px;margin-bottom:12px}
+.find::placeholder{color:var(--soft)}
+.foot{font-size:14px;color:var(--soft);max-width:65ch;margin:24px 4px}
+nav{position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));width:min(440px,calc(100vw - 24px));display:flex;gap:10px;align-items:center}
+nav div{flex:1;display:flex;background:var(--card);border-radius:24px;padding:6px;box-shadow:0 8px 28px #0b1f1733,0 0 0 1px var(--line)}
+nav a{flex:1;display:grid;justify-items:center;gap:1px;padding:7px 2px;font-size:13px;font-weight:600;color:var(--soft);text-decoration:none;border-radius:18px}
+nav a[aria-current]{color:light-dark(#075439,#8ce8c4);background:light-dark(#d5f0e3,#15402f)}
+#plus{width:64px;height:64px;flex:none;border-radius:24px;background:var(--sun);color:#14211b;box-shadow:0 8px 28px #0b1f1740;display:grid;place-items:center;padding:0}#plus svg{width:30px;height:30px;stroke-width:2.6}#plus span{display:none}#plus:disabled{opacity:.6}
+dialog{border:0;padding:10px 20px calc(22px + env(safe-area-inset-bottom,0px));background:var(--card);color:var(--ink);width:100%;max-width:520px;margin:auto auto 0;border-radius:28px 28px 0 0;max-height:94dvh;overflow:auto}
+dialog::backdrop{background:#06120dA6}dialog[open]{animation:up .28s cubic-bezier(.2,.9,.3,1)}@keyframes up{from{transform:translateY(60%)}}
+dialog::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:var(--rest);margin:0 auto 14px}
+#dT{font-size:24px;font-weight:800}
+form{display:grid;gap:14px;margin-top:14px}label{display:grid;gap:5px;font-weight:600;font-size:15px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+form input,form select{width:100%;min-height:52px;border:1px solid var(--line);border-radius:14px;background:var(--bg);padding:0 12px;font-size:17px;font-weight:500}
+#sum{margin:0;background:light-dark(#d5f0e3,#15402f);border-radius:14px;padding:12px 14px;font-weight:500}#err{margin:0;color:var(--red);font-weight:600}
+#save{flex:1}#cancel{background:var(--bg);padding:0 18px;min-height:50px}#del{color:var(--red);width:100%}
+#toast{position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);border-radius:18px;padding:5px 6px 5px 18px;display:flex;gap:8px;align-items:center;width:max-content;max-width:calc(100vw - 24px);font-weight:500}
+#toast button{padding:0 14px;color:light-dark(#ffd772,#075439)}
+.locked #app,.locked nav{display:none}
+#gate{max-width:480px;margin:auto;padding:28px 16px 40px}#gate h1{margin-bottom:10px}#gate p{color:var(--soft);margin:0 0 16px}
+#gate form{background:var(--card);border-radius:22px;padding:20px;margin:0}#gate a{color:var(--up);font-weight:600}
+#gate ol{padding-left:22px;margin:0;display:grid;gap:10px}#gErr{color:var(--red)!important;font-weight:600;margin:0!important}
+@media(min-width:900px){
+ #app{padding-left:264px;padding-right:32px;margin:0 auto;padding-bottom:48px}
+ nav{top:52px;bottom:0;transform:none;left:max(0px,calc(50vw - 590px));width:232px;flex-direction:column;align-items:stretch;padding:24px 16px;gap:14px}
+ nav div{flex:none;flex-direction:column;box-shadow:none;background:none;padding:0;gap:4px}nav a{display:flex;gap:12px;padding:12px 16px;font-size:16px}nav a:hover{background:var(--card)}nav a[aria-current]:hover{background:light-dark(#d5f0e3,#15402f)}
+ #plus{order:-1;width:auto;height:56px;border-radius:18px;display:flex;justify-content:center;align-items:center;gap:8px;box-shadow:none}#plus svg{width:24px;height:24px}#plus span{display:inline}
+ .hero{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:end;padding:32px}#bars{height:180px}
+ .trio{grid-template-columns:repeat(3,1fr)}.card.wide{grid-column:auto;display:block}
+ article dl{grid-template-columns:1fr 1fr}
+ dialog{margin:auto;border-radius:28px;padding-bottom:24px}dialog::before{display:none}dialog{padding-top:24px}#toast{bottom:28px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div class="awn" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div id="gate" hidden><h1>Contas da loja</h1><p id="gWait" role="status" hidden>A abrir os teus registos…</p>
+<form id="gForm" novalidate hidden><p style="margin:0">Os registos estão num repositório privado do GitHub. Para os abrir neste aparelho, precisas da tua chave.</p>
+<ol><li><a href="https://github.com/settings/personal-access-tokens/new?name=Contas+da+loja&amp;description=App+Contas+da+loja&amp;target_name=techpointbragatech&amp;expires_in=366&amp;contents=write" target="_blank" rel="noopener noreferrer">Criar a chave no GitHub</a></li><li>Em <b>Repository access</b>, escolhe <b>Only select repositories</b> e depois <b>contas-da-loja</b>.</li><li>Carrega em <b>Generate token</b>, copia a chave e cola-a aqui.</li></ol>
+<label>Chave<input id="gKey" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label><p id="gErr" role="alert" hidden></p>
+<button class="go" id="gGo" type="submit">Abrir a loja</button><p style="margin:0;font-size:14px">A chave fica só neste aparelho e só abre este repositório. Não a mostres a ninguém.</p></form></div>
+<div id="app">
+<header><h1>Contas da loja</h1><div class="seg" role="group" aria-label="Ver por"><button id="mMes" aria-pressed="true">Mês</button><button id="mAno" aria-pressed="false">Ano</button></div></header>
+<div class="row per"><button id="prev" aria-label="Período anterior">←</button><span id="label" aria-live="polite"></span><button id="next" aria-label="Período seguinte">→</button></div>
+<p id="note" role="status" hidden></p>
+<main>
+<section id="v-inicio">
+<div class="hero"><div><small>Lucro</small><div id="fProfit">–</div><p id="sProfit">A carregar…</p></div><div id="bars" role="group" aria-label="Lucro por mês"></div></div>
+<div class="trio"><div class="card"><small>Gastei</small><strong id="fSpent">–</strong><small id="sSpent"></small></div><div class="card"><small>Vendi</small><strong id="fSold">–</strong><small id="sSold"></small></div><div class="card wide"><div><small>Stock por vender</small><strong id="fStock">–</strong></div><small>Ao preço de custo</small></div></div>
+<div class="row sp"><h2>Últimos movimentos</h2></div><div class="moves" id="recent"></div>
+<div class="row sp"><button class="ghost" id="inst" hidden>Instalar no computador</button><button class="ghost" id="exit" hidden>Sair neste aparelho</button></div>
+</section>
+<section id="v-produtos" hidden><input class="find" id="qp" type="search" placeholder="Procurar produto" aria-label="Procurar produto"><div id="prods"></div>
+<p class="foot">O custo é a média do que pagaste pelo stock disponível. A barra mostra que parte do preço de venda é custo (cinzento) e que parte é lucro (verde). O vermelho é o que ficou por recuperar quando vendes abaixo do custo.</p></section>
+<section id="v-movimentos" hidden><input class="find" id="q" type="search" placeholder="Procurar movimento" aria-label="Procurar movimentos"><div class="moves" id="list"></div>
+<div class="row sp"><p class="foot" style="margin:0">Toca num movimento para o editar ou apagar.</p><button class="ghost" id="csv" hidden>Exportar CSV</button></div></section>
+</main></div>
+<nav aria-label="Principal"><div><a href="#inicio" id="t-inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Início</a><a href="#produtos" id="t-produtos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8zM7.5 8.5h.01"/></svg>Produtos</a><a href="#movimentos" id="t-movimentos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v15M3.500 7.500L7 4l3.500 3.500M17 20V5M13.500 16.500L17 20l3.500-3.500"/></svg>Movimentos</a></div><button id="plus" data-new="auto" aria-label="Registar" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Registar</span></button></nav>
+<dialog id="dlg" aria-labelledby="dT"><h2 id="dT"></h2><form id="form" novalidate>
+<div class="seg" id="seg" role="group" aria-label="Tipo"><button type="button" data-type="compra">Compra</button><button type="button" data-type="venda">Venda</button><button type="button" data-type="despesa">Despesa</button></div>
+<label><span id="lProd">Produto</span><input id="product" list="names" autocomplete="off" maxlength="120"></label><datalist id="names"></datalist>
+<div class="two" id="qtyRow"><label>Quantidade<input id="qty" inputmode="decimal" autocomplete="off"></label><label>O valor é<select id="mode"><option value="un">por unidade</option><option value="total">do total</option></select></label></div>
+<div class="two"><label><span id="lVal">Valor (€)</span><input id="value" inputmode="decimal" autocomplete="off"></label><label>Data<input id="date" type="date"></label></div>
+<p id="sum" hidden></p><p id="err" role="alert" hidden></p>
+<div class="row"><button type="button" id="cancel">Cancelar</button><button class="go" id="save" type="submit">Guardar</button></div><button type="button" id="del" hidden>Apagar</button></form></dialog>
+<div id="toast" role="status" hidden><span id="tMsg"></span><button id="tBtn">Anular</button></div>
+<script charset="utf-8" src="calc.js"></script>
+<script charset="utf-8" src="store.js"></script>
+<script charset="utf-8" src="app.js"></script></body></html>
