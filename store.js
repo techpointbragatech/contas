@@ -4,8 +4,9 @@ const LOJA = { repo: 'techpointbragatech/contas-da-loja', path: 'dados/registos.
 function createStore({ repo, path, fetch, token, onAuth = () => {} }) {
   const base = `https://api.github.com/repos/${repo}`;
   const fail = (code, texto) => Object.assign(new Error(texto), { code, texto });
-  const b64 = s => { let r = ''; const b = new TextEncoder().encode(s); for (let i = 0; i < b.length; i += 8192) r += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(r); };
-  const text = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)));
+  const bytes64 = b => { let r = ''; for (let i = 0; i < b.length; i += 8192) r += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(r); };
+  const b64 = s => bytes64(new TextEncoder().encode(s)), unb64 = s => Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0));
+  const text = s => new TextDecoder().decode(unb64(s));
 
   async function api(url, options = {}) {
     let r;
@@ -33,29 +34,34 @@ function createStore({ repo, path, fetch, token, onAuth = () => {} }) {
     return { sha: f.sha, map: new Map(list.map(r => [r.id, r])) };
   }
   let line = Promise.resolve();
+  const queue = run => line = line.then(run, run);
+  const retry = async run => { for (let i = 0; ; i++) try { return await run(); } catch (e) { if (e.code !== 'conflict' || i >= 3) throw e; } };
   // Lê sempre a versão mais recente antes de gravar. Se outro aparelho gravou entretanto, repete.
   function change(edit, message) {
-    const run = async () => {
+    return queue(async () => {
       await check();
-      for (let i = 0; ; i++) {
+      return retry(async () => {
         const { sha, map } = await load();
         edit(map);
         const body = '[\n' + [...map.values()].map(r => JSON.stringify(r)).join(',\n') + '\n]\n';
-        try { await api('/contents/' + path, { method: 'PUT', body: JSON.stringify({ message, sha, branch: 'main', content: b64(body) }) }); return map; }
-        catch (e) { if (e.code !== 'conflict' || i >= 3) throw e; }
-      }
-    };
-    return line = line.then(run, run);
+        await api('/contents/' + path, { method: 'PUT', body: JSON.stringify({ message, sha, branch: 'main', content: b64(body) }) });
+        return map;
+      });
+    });
   }
-  return { check, load, change };
+  // Fotos: um ficheiro por foto, com nome novo de cada vez, por isso nunca muda depois de criado.
+  const putFile = (p, bytes) => queue(async () => { await check(); await retry(() => api('/contents/' + p, { method: 'PUT', body: JSON.stringify({ message: 'Guardar foto', branch: 'main', content: bytes64(bytes) }) })); });
+  const getFile = async p => unb64((await api(`/contents/${p}?ref=main`)).content);
+  const deleteFile = p => queue(() => retry(async () => { const { sha } = await api(`/contents/${p}?ref=main`); await api('/contents/' + p, { method: 'DELETE', body: JSON.stringify({ message: 'Apagar foto', sha, branch: 'main' }) }); }));
+  return { check, load, change, putFile, getFile, deleteFile };
 }
 
 if (typeof module !== 'undefined') module.exports = { createStore };
 else if (!window.claude?.use) {
-  const KEY = 'contas-da-loja:chave', $ = id => document.getElementById(id);
+  const KEY = 'contas-da-loja:chave', PHOTOS = 'contas-da-loja:fotos', $ = id => document.getElementById(id);
   let key = null; try { key = localStorage.getItem(KEY); } catch {}
   const store = createStore({ ...LOJA, fetch: (...a) => fetch(...a), token: () => key, onAuth: () => { if (entered) { forget(); location.reload(); } } });
-  const forget = () => { try { localStorage.removeItem(KEY); } catch {} };
+  const forget = () => { try { localStorage.removeItem(KEY); } catch {} try { caches.delete(PHOTOS).catch(() => {}); } catch {} };
   let entered = false, regs = new Map(), listeners = [], last = '';
   const emit = map => {
     const now = JSON.stringify([...map]); regs = map;
@@ -70,6 +76,23 @@ else if (!window.claude?.use) {
     set: d => save(m => m.set(id, { ...d, id }), 'Guardar registo'),
     delete: () => save(m => m.delete(id), 'Apagar registo') });
   const db = { collection: () => ({ doc, onSnapshot: f => { listeners.push(f); last = ''; emit(regs); } }) };
+  // As fotos vistas ficam guardadas no aparelho até se sair. No máximo quatro pedidos de cada vez.
+  const urls = new Map(), waiting = []; let active = 0;
+  const slot = async run => { if (active >= 4) await new Promise(r => waiting.push(r)); active++; try { return await run(); } finally { active--; waiting.shift()?.(); } };
+  const photos = {
+    get(p) {
+      if (!/^fotos\/[\w-]+\.jpg$/.test(p)) return Promise.reject(new Error('foto inválida'));
+      if (!urls.has(p)) urls.set(p, slot(async () => {
+        const box = await self.caches?.open(PHOTOS).catch(() => null), hit = await box?.match('./' + p).catch(() => null);
+        const blob = hit ? await hit.blob() : new Blob([await store.getFile(p)], { type: 'image/jpeg' });
+        if (!hit) box?.put('./' + p, new Response(blob)).catch(() => {});
+        return URL.createObjectURL(blob);
+      }).catch(e => { urls.delete(p); throw e; }));
+      return urls.get(p);
+    },
+    async add(blob) { busy++; try { const p = `fotos/${crypto.randomUUID()}.jpg`; await store.putFile(p, new Uint8Array(await blob.arrayBuffer())); urls.set(p, Promise.resolve(URL.createObjectURL(blob))); return p; } finally { busy--; } },
+    remove: p => store.deleteFile(p).catch(() => {}),
+  };
   const downloads = { save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/csv' })); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); } };
 
   async function enter(value) {
@@ -94,5 +117,5 @@ else if (!window.claude?.use) {
     $('exit').onclick = () => { forget(); location.reload(); };
     if (key) { document.body.classList.add('locked'); $('gate').hidden = false; $('gForm').hidden = true; $('gWait').hidden = false; attempt(key); } else gate();
   });
-  window.Loja = { ready, use: async n => n === 'db' ? db : n === 'downloads' ? downloads : null };
+  window.Loja = { ready, photos, change: save, use: async n => n === 'db' ? db : n === 'downloads' ? downloads : null };
 }
