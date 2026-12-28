@@ -53,6 +53,13 @@ const Calc = (() => {
     return { total: list.reduce((s, x) => s + mil(x.qty), 0) / 1000, list };
   }
 
+  // Lucro previsto de um produto (de summary) a um preço de venda, com o custo do stock atual.
+  function forecast(p, price) {
+    const cost = p.stock > 0 ? p.stockValue / p.stock : p.unitCost;
+    if (cost === null || cost === undefined || !Number.isFinite(price)) return null;
+    return { cost, profit: price - cost, margin: price > 0 ? (price - cost) / price * 100 : null, all: Math.round(price * p.stock) - p.stockValue };
+  }
+
   function toCSV(regs) {
     const txt = s => { s = String(s ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
     const num = n => String(n).replace('.', ',');
@@ -60,6 +67,6 @@ const Calc = (() => {
       r.type === 'despesa' ? '' : num((r.total / 100 / r.qty).toFixed(2)), num((r.total / 100).toFixed(2))].join(';'));
     return '\ufeff' + ['Data;Tipo;Produto ou despesa;Quantidade;Valor por unidade;Total', ...rows].join('\r\n') + '\r\n';
   }
-  return { key, parseNum, order, summary, missing, toCSV };
+  return { key, parseNum, order, summary, missing, forecast, toCSV };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;

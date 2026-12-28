@@ -57,9 +57,10 @@ h1{font-size:30px;line-height:1.05;font-weight:800;letter-spacing:-.02em;margin:
 .who{display:grid;grid-template-columns:48px minmax(0,1fr);gap:12px;align-items:center;text-align:left;padding:0;grid-column:1/3}.who:disabled{opacity:1}.who .face{position:relative}
 .who:not(:disabled) .face::after{content:"";position:absolute;right:-5px;bottom:-5px;width:20px;height:20px;border-radius:50%;border:2px solid var(--card);background:var(--green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M12 6v12M6 12h12'/%3E%3C/svg%3E") center/12px no-repeat}.who .face:has(img)::after{display:none}
 .face{position:relative}.face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:16px;display:block}
-#pPic{height:min(300px,38dvh);border-radius:20px;background:var(--bg);display:grid;place-items:center;color:var(--soft);font-weight:600;overflow:hidden}#pPic img{width:100%;height:100%;object-fit:contain}
+#pPic{height:min(260px,28dvh);border-radius:20px;background:var(--bg);display:grid;place-items:center;color:var(--soft);font-weight:600;overflow:hidden}#pPic img{width:100%;height:100%;object-fit:contain}
 .pick{display:flex;flex-wrap:wrap;gap:8px}.pick label,.pick button{flex:1 1 130px;display:flex;justify-content:center;align-items:center;text-align:center;min-height:48px;padding:0 12px;border-radius:14px;background:light-dark(#d5f0e3,#15402f);color:light-dark(#075439,#8ce8c4);font-size:16px;font-weight:600;cursor:pointer;position:relative}
 .pick input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;font-size:0}.pick label:focus-within{outline:3px solid var(--sun);outline-offset:2px}.pick #pDel{background:none;color:var(--red);flex-basis:100%}
+#pCalc{background:light-dark(#d5f0e3,#15402f);border-radius:14px;padding:12px 14px;display:grid;gap:6px;font-weight:500}#pCalc span{display:flex;justify-content:space-between;gap:12px}#pCalc.bad{background:light-dark(#fde0dc,#48231f)}
 #pTitle{font-size:24px;font-weight:800;outline:0}#pErr{margin:0;color:var(--red);font-weight:600}#pSave{flex:1}#pCancel{background:var(--bg);padding:0 18px;min-height:50px}
 @media(pointer:fine){#lCam{display:none}}
 .sell{background:light-dark(#d5f0e3,#15402f);color:light-dark(#075439,#8ce8c4);padding:0 16px}
@@ -121,7 +122,7 @@ form input,form select{width:100%;min-height:52px;border:1px solid var(--line);b
 <div class="row sp"><button class="ghost" id="inst" hidden>Instalar no computador</button><button class="ghost" id="exit" hidden>Sair neste aparelho</button></div>
 </section>
 <section id="v-produtos" hidden><input class="find" id="qp" type="search" placeholder="Procurar produto" aria-label="Procurar produto"><div id="prods"></div>
-<p class="foot">Toca num produto para mudar o nome ou a foto. O custo é a média do que pagaste pelo stock disponível. A barra mostra que parte do preço de venda é custo (cinzento) e que parte é lucro (verde). O vermelho é o que ficou por recuperar quando vendes abaixo do custo.</p></section>
+<p class="foot">Toca num produto para mudar o nome, o preço de venda ou a foto. O custo é a média do que pagaste pelo stock disponível. A barra mostra que parte do preço de venda é custo (cinzento) e que parte é lucro (verde). O vermelho é o que ficou por recuperar quando vendes abaixo do custo.</p></section>
 <section id="v-movimentos" hidden><input class="find" id="q" type="search" placeholder="Procurar movimento" aria-label="Procurar movimentos"><div class="moves" id="list"></div>
 <div class="row sp"><p class="foot" style="margin:0">Toca num movimento para o editar ou apagar.</p><button class="ghost" id="csv" hidden>Exportar CSV</button></div></section>
 </main></div>
@@ -136,9 +137,9 @@ form input,form select{width:100%;min-height:52px;border:1px solid var(--line);b
 <dialog id="pdlg" aria-labelledby="pTitle"><h2 id="pTitle" tabindex="-1">Editar produto</h2><form id="pForm" novalidate>
 <div id="pPic">Sem foto</div>
 <div class="pick"><label id="lCam">Tirar foto<input id="pCam" type="file" accept="image/*" capture="environment"></label><label>Escolher foto<input id="pFile" type="file" accept="image/*"></label><button type="button" id="pDel" hidden>Remover foto</button></div>
-<label>Nome do produto<input id="pName" autocomplete="off" maxlength="120"></label><p id="pErr" role="alert" hidden></p>
+<label>Nome do produto<input id="pName" autocomplete="off" maxlength="120"></label><label>Preço de venda por unidade (€)<input id="pPrice" inputmode="decimal" autocomplete="off" placeholder="Ex.: 15,00"></label><div id="pCalc" role="status" hidden></div><p id="pErr" role="alert" hidden></p>
 <div class="row"><button type="button" id="pCancel">Cancelar</button><button class="go" id="pSave" type="submit">Guardar</button></div></form></dialog>
 <div id="toast" role="status" hidden><span id="tMsg"></span><button id="tBtn">Anular</button></div>
-<script charset="utf-8" src="calc.js?v=2"></script>
-<script charset="utf-8" src="store.js?v=2"></script>
-<script charset="utf-8" src="app.js?v=2"></script></body></html>
+<script charset="utf-8" src="calc.js?v=3"></script>
+<script charset="utf-8" src="store.js?v=3"></script>
+<script charset="utf-8" src="app.js?v=3"></script></body></html>
