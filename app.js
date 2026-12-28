@@ -4,9 +4,9 @@ const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g
 const eur=c=>(Math.round(c)/100).toLocaleString('pt-PT',{style:'currency',currency:'EUR'}), num=n=>n.toLocaleString('pt-PT',{maximumFractionDigits:3});
 const pad=n=>String(n).padStart(2,'0'), today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const TXT={compra:['Nova compra','Editar compra','Compra'],venda:['Nova venda','Editar venda','Venda'],despesa:['Nova despesa','Editar despesa','Despesa']};
-const FIELDS=['product','qty','mode','value','date'];
+const FIELDS=['product','qty','mode','value','date','sale'];
 const host=window.claude?.use?window.claude:window.Loja;
-let metas=new Map(),prod=null,shot=null,auto='';
+let metas=new Map(),prod=null,shot=null,auto='',autoSale='';
 let regs=[],ready=false,col=null,downloads=null,period=today().slice(0,7),edit=null,dateTouched=false,undo=null,tTimer,busy=false;
 
 const note=m=>{$('note').hidden=!m;$('note').textContent=m||''};
@@ -49,7 +49,7 @@ function render(){
   $('prods').innerHTML=ps.map(q=>{const pv=priceOf(q.key),fc=pv===null?null:Calc.forecast(q,pv),p=fc?{...q,unitCost:fc.cost,unitSale:pv,unitProfit:fc.profit}:q;const loss=p.unitProfit!==null&&p.unitProfit<0,w=loss?p.unitSale/p.unitCost*100:p.unitSale?p.unitCost/p.unitSale*100:100;
     return `<article><div class="top"><button class="who" data-prod="${esc(p.key)}" ${host?.change?'':'disabled'} aria-label="Editar ${esc(p.name)}">${face(p)}<span><b>${esc(p.name)}</b><small>${num(p.stock)} em stock${p.soldQty?`, ${num(p.soldQty)} vendidos`:''}</small></span></button><button class="sell" data-sell="${esc(p.key)}" ${p.stock>0?'':'disabled'} aria-label="Vender ${esc(p.name)}">Vender</button></div>
     ${p.unitSale===null?'':`<div class="split" aria-hidden="true"><i style="width:${w}%"></i><i class="${loss?'dn':'up'}"></i></div>`}
-    <dl><div><dt>Custo/un.</dt><dd>${p.unitCost===null?'–':eur(p.unitCost)}</dd></div><div><dt>${fc?'Preço de venda':'Venda/un.'}</dt><dd>${p.unitSale===null?'–':eur(p.unitSale)}</dd></div><div><dt>Lucro/un.</dt><dd class="${loss?'neg':''}">${p.unitProfit===null?'–':eur(p.unitProfit)}</dd></div><div><dt>Lucro total</dt><dd class="${p.profit<0?'neg':''}">${p.soldQty?eur(p.profit):'–'}</dd></div></dl></article>`}).join('')
+    <dl><div><dt>Custo/un.</dt><dd>${p.unitCost===null?'–':eur(p.unitCost)}</dd></div><div><dt>${fc?'Preço de venda':'Venda/un.'}</dt><dd>${p.unitSale===null?'–':eur(p.unitSale)}</dd></div><div><dt>Lucro/un.</dt><dd class="${loss?'neg':''}">${p.unitProfit===null?'–':eur(p.unitProfit)}</dd></div><div><dt>Lucro total</dt><dd class="${p.profit<0?'neg':''}">${p.soldQty?eur(p.profit):'–'}</dd></div></dl>${host?.change&&pv===null?`<button class="sell ask" data-prod="${esc(p.key)}" data-ask="1">Pôr preço de venda</button>`:''}</article>`}).join('')
     ||`<p class="empty">${qp?'Nenhum produto com esse nome.':'Os produtos aparecem aqui quando registares a primeira compra.'}</p>`;
   fill();
   const all=Calc.order(regs).filter(r=>r.date.startsWith(period)).reverse(),l=all.filter(r=>!q||Calc.key(r.product+' '+TXT[r.type][2]).includes(q));
@@ -64,11 +64,11 @@ function shift(d){if(period.length===4)period=String(+period+d);else{const [y,m]
 function openForm(type,r,fields){
   edit={type,id:r?.id||null};dateTouched=!!r;$('seg').hidden=!!r;$('del').hidden=!r;document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.type===type));
   $('dT').textContent=TXT[type][r?1:0];const d=type==='despesa';
-  $('qtyRow').hidden=d;$('lProd').textContent=d?'Descrição':'Produto';$('product').placeholder=d?'Ex.: renda, portes, sacos':'';
+  $('qtyRow').hidden=d;$('saleRow').hidden=type!=='compra'||!host?.change;$('lProd').textContent=d?'Descrição':'Produto';$('product').placeholder=d?'Ex.: renda, portes, sacos':'';
   if(d)$('product').removeAttribute('list');else $('product').setAttribute('list','names');
   const even=r&&!d&&Number.isInteger(r.total/r.qty), t=n=>String(n).replace('.',',');
   const v=fields||{product:r?.product||'',qty:r&&!d?t(r.qty):'',mode:r&&!even?'total':'un',value:r?t(((even?r.total/r.qty:r.total)/100).toFixed(2)):'',date:r?.date||today()};
-  FIELDS.forEach(f=>$(f).value=v[f]);auto='';if(!r)suggest();$('err').hidden=true;live();
+  FIELDS.forEach(f=>$(f).value=v[f]??'');auto=autoSale='';suggest();$('err').hidden=true;live();
   if(!$('dlg').open)$('dlg').showModal();if(!matchMedia('(pointer:coarse)').matches)$(v.product&&!r?'qty':'product').focus();keep();
 }
 function read(){
@@ -77,14 +77,20 @@ function read(){
 }
 // Numa venda nova, põe o preço de venda do produto, sem mexer num valor escrito à mão.
 function suggest(){
+  if(edit.type==='compra'&&(!$('sale').value||$('sale').value===autoSale)){const p=priceOf(Calc.key($('product').value));$('sale').value=autoSale=p===null?'':dec(p)}
   if(edit.type!=='venda'||edit.id||($('value').value&&$('value').value!==auto))return;
   const p=priceOf(Calc.key($('product').value));auto=p===null?'':dec(p);$('value').value=auto;if(auto)$('mode').value='un';
 }
+const saleOf=()=>{const t=$('sale').value.trim();return edit.type==='compra'&&t?Math.round(Calc.parseNum(t)*100):null};
+// Dados do produto (preço, foto) dentro de uma alteração já aberta.
+function setMeta(m,name,patch){const k=Calc.key(name),n=[...m.values()].find(r=>r.type==='produto'&&Calc.key(r.product)===k)||{id:'p-'+crypto.randomUUID(),type:'produto',product:name};m.set(n.id,{...n,...patch})}
 function live(){
   const {qty,total}=read(),d=edit.type==='despesa',ok=!d&&qty>0&&total>=0;$('sum').hidden=!ok;if(!ok)return;
   let m=`Total: ${eur(total)} (${eur(total/qty)} por unidade)`;
+  if(edit.type==='compra'){const s=saleOf();if(s!==null&&Number.isFinite(s)){const l=s-total/qty;m+=`. A vender a ${eur(s)}, ${l<0?'perdes':'ganhas'} ${eur(Math.abs(l))} por unidade${s>0?` (margem ${num(Math.round(l/s*1000)/10)}%)`:''}`}}
   if(edit.type==='venda'){const p=Calc.summary(regs.filter(r=>r.id!==edit.id),$('date').value||today()).products.find(p=>p.key===Calc.key($('product').value));
-    if(p&&p.stock>0){const c=p.stockValue/p.stock;m+=`. Custo ${eur(c)}, lucro ${eur(total-c*qty)}. Em stock: ${num(p.stock)}`}}
+    if(p&&p.stock>0){const c=p.stockValue/p.stock;m+=`. Custo ${eur(c)}, lucro ${eur(total-c*qty)}. Em stock: ${num(p.stock)}, ficam ${num(Math.max(0,Math.round((p.stock-qty)*1000)/1000))}`}
+    if(host?.change&&!edit.id&&p&&priceOf(p.key)===null)m+='. Este preço fica guardado no produto'}
   $('sum').textContent=m;
 }
 function fail(m,f){$('err').textContent=m;$('err').hidden=false;if(f)$(f).focus()}
@@ -97,6 +103,7 @@ async function submit(ev){
   if(!product)return fail(d?'Escreve a descrição da despesa.':'Escreve o nome do produto.','product');
   if(!d&&!(qty>0))return fail('A quantidade tem de ser um número maior que zero.','qty');
   if(!(val>=0)||(d&&!total))return fail('Escreve um valor válido, por exemplo 12,50.','value');
+  const sale=saleOf();if(Number.isNaN(sale))return fail('Escreve um preço de venda válido, por exemplo 12,50.','sale');
   if(!dateTouched)$('date').value=today();
   const date=$('date').value;if(!/^\d{4}-\d\d-\d\d$/.test(date))return fail('Escolhe a data.','date');
   const old=regs.find(r=>r.id===id),ref=id?col.doc(id):col.doc();
@@ -104,7 +111,8 @@ async function submit(ev){
   const s=shortBy([...regs.filter(r=>r.id!==ref.id),{...body,id:ref.id}]);
   if(s)return fail(`Stock insuficiente de “${s.product}” (em falta: ${num(s.qty)}) em ${s.date.split('-').reverse().join('/')}. Regista primeiro a compra ou corrige a quantidade.`);
   busy=true;$('save').disabled=true;
-  try{await ref.set(body);$('dlg').close();period=date.slice(0,period.length);render();const k=Calc.key(product);if(type==='compra'&&!id&&host?.change&&(!metas.get(k)?.photo||priceOf(k)===null))toast('Compra guardada',()=>openProduct(k),priceOf(k)===null?'Pôr preço':'Pôr foto');else toast(TXT[type][2]+' guardada')}
+  const pk=Calc.key(product),price=type==='compra'?sale:type==='venda'&&!id&&priceOf(pk)===null?Math.round(total/qty):null;
+  try{if(host?.change&&price!==null&&price!==priceOf(pk))await host.change(m=>{m.set(ref.id,{...body,id:ref.id});setMeta(m,product,{price})},'Guardar registo');else await ref.set(body);$('dlg').close();period=date.slice(0,period.length);render();const k=Calc.key(product);if(type==='compra'&&!id&&host?.change&&(!metas.get(k)?.photo||priceOf(k)===null))toast('Compra guardada',()=>openProduct(k),priceOf(k)===null?'Pôr preço':'Pôr foto');else toast(TXT[type][2]+' guardada')}
   catch(e){fail(saveErr(e))}finally{busy=false;$('save').disabled=false}
 }
 async function del(id){
@@ -156,9 +164,8 @@ async function saveProduct(ev){
       const all=[...m.values()].filter(r=>r.type!=='despesa');
       if(k!==from&&all.some(r=>r.type!=='produto'&&Calc.key(r.product)===k))throw Object.assign(new Error(),{texto:`Já existe um produto chamado “${name}”.`});
       if(k!==from)for(const r of all)if(r.type==='produto'&&Calc.key(r.product)===k)m.delete(r.id);
-      let meta=null;
-      for(const r of all)if(Calc.key(r.product)===from){const n={...r,product:name};m.set(r.id,n);if(r.type==='produto')meta=n}
-      if(shot!==undefined||newPrice){if(!meta)meta={id:'p-'+crypto.randomUUID(),type:'produto',product:name};m.set(meta.id,{...meta,...(shot!==undefined&&{photo:added}),...(newPrice&&{price})})}
+      for(const r of all)if(Calc.key(r.product)===from)m.set(r.id,{...r,product:name});
+      if(shot!==undefined||newPrice)setMeta(m,name,{...(shot!==undefined&&{photo:added}),...(newPrice&&{price})})
     },'Alterar produto');
     if(shot!==undefined&&old)host.photos.remove(old);
     $('pdlg').close();toast('Produto guardado');
@@ -178,7 +185,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if(d.type){const f=Object.fromEntries(FIELDS.map(f=>[f,$(f).value]));const t=dateTouched;if(auto&&f.value===auto)f.value='';if((d.type==='despesa')!==(edit.type==='despesa'))f.product='';openForm(d.type,null,f);dateTouched=t}
   else if(d.edit){const r=regs.find(r=>r.id===d.edit);if(r)openForm(r.type,r)}
   else if(d.sell){const p=Calc.summary(regs,'9999').products.find(p=>p.key===d.sell);if(p)openForm('venda',null,{product:p.name,qty:'1',mode:'un',value:'',date:today()})}
-  else if(d.prod)openProduct(d.prod);
+  else if(d.prod){openProduct(d.prod);if(d.ask)$('pPrice').focus()}
   else if(d.p){period=d.p;render()}});
 addEventListener('hashchange',show);show();
 document.querySelector('nav').addEventListener('click',e=>{const l=e.target.closest('a');if(l){e.preventDefault();const h=l.getAttribute('href');if(location.hash===h)scrollTo(0,0);else location.hash=h}});

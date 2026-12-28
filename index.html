@@ -60,6 +60,7 @@ h1{font-size:30px;line-height:1.05;font-weight:800;letter-spacing:-.02em;margin:
 #pPic{height:min(260px,28dvh);border-radius:20px;background:var(--bg);display:grid;place-items:center;color:var(--soft);font-weight:600;overflow:hidden}#pPic img{width:100%;height:100%;object-fit:contain}
 .pick{display:flex;flex-wrap:wrap;gap:8px}.pick label,.pick button{flex:1 1 130px;display:flex;justify-content:center;align-items:center;text-align:center;min-height:48px;padding:0 12px;border-radius:14px;background:light-dark(#d5f0e3,#15402f);color:light-dark(#075439,#8ce8c4);font-size:16px;font-weight:600;cursor:pointer;position:relative}
 .pick input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;font-size:0}.pick label:focus-within{outline:3px solid var(--sun);outline-offset:2px}.pick #pDel{background:none;color:var(--red);flex-basis:100%}
+.ask{width:100%;margin-top:14px}
 #pCalc{background:light-dark(#d5f0e3,#15402f);border-radius:14px;padding:12px 14px;display:grid;gap:6px;font-weight:500}#pCalc span{display:flex;justify-content:space-between;gap:12px}#pCalc.bad{background:light-dark(#fde0dc,#48231f)}
 #pTitle{font-size:24px;font-weight:800;outline:0}#pErr{margin:0;color:var(--red);font-weight:600}#pSave{flex:1}#pCancel{background:var(--bg);padding:0 18px;min-height:50px}
 @media(pointer:fine){#lCam{display:none}}
@@ -132,6 +133,7 @@ form input,form select{width:100%;min-height:52px;border:1px solid var(--line);b
 <label><span id="lProd">Produto</span><input id="product" list="names" autocomplete="off" maxlength="120"></label><datalist id="names"></datalist>
 <div class="two" id="qtyRow"><label>Quantidade<input id="qty" inputmode="decimal" autocomplete="off"></label><label>O valor é<select id="mode"><option value="un">por unidade</option><option value="total">do total</option></select></label></div>
 <div class="two"><label><span id="lVal">Valor (€)</span><input id="value" inputmode="decimal" autocomplete="off"></label><label>Data<input id="date" type="date"></label></div>
+<label id="saleRow">Preço de venda por unidade (€), opcional<input id="sale" inputmode="decimal" autocomplete="off" placeholder="Ex.: 5,00"></label>
 <p id="sum" hidden></p><p id="err" role="alert" hidden></p>
 <div class="row"><button type="button" id="cancel">Cancelar</button><button class="go" id="save" type="submit">Guardar</button></div><button type="button" id="del" hidden>Apagar</button></form></dialog>
 <dialog id="pdlg" aria-labelledby="pTitle"><h2 id="pTitle" tabindex="-1">Editar produto</h2><form id="pForm" novalidate>
@@ -140,6 +142,6 @@ form input,form select{width:100%;min-height:52px;border:1px solid var(--line);b
 <label>Nome do produto<input id="pName" autocomplete="off" maxlength="120"></label><label>Preço de venda por unidade (€)<input id="pPrice" inputmode="decimal" autocomplete="off" placeholder="Ex.: 15,00"></label><div id="pCalc" role="status" hidden></div><p id="pErr" role="alert" hidden></p>
 <div class="row"><button type="button" id="pCancel">Cancelar</button><button class="go" id="pSave" type="submit">Guardar</button></div></form></dialog>
 <div id="toast" role="status" hidden><span id="tMsg"></span><button id="tBtn">Anular</button></div>
-<script charset="utf-8" src="calc.js?v=4"></script>
-<script charset="utf-8" src="store.js?v=4"></script>
-<script charset="utf-8" src="app.js?v=4"></script></body></html>
+<script charset="utf-8" src="calc.js?v=5"></script>
+<script charset="utf-8" src="store.js?v=5"></script>
+<script charset="utf-8" src="app.js?v=5"></script></body></html>
