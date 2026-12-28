@@ -5,12 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; manifest-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#0a6b4b"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contas">
+<meta name="theme-color" content="#0a6b4b"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Contas">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#eef2ec,#0c1512);--card:light-dark(#fff,#16231e);--ink:light-dark(#14211b,#edf4f0);--soft:light-dark(#586860,#9db0a6);--line:light-dark(#dfe6e0,#273830);--green:#0a6b4b;--up:light-dark(#0a7a55,#4fd3a0);--red:light-dark(#c42f22,#ff8a7d);--sun:#ffc83d;--rest:light-dark(#d5ddd7,#33463d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+button,a,label{touch-action:manipulation}
+@supports(-webkit-touch-callout:none){form label select{-webkit-appearance:none;appearance:none;min-height:52px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%);background-size:6px 6px;background-position:right 20px center,right 14px center;background-repeat:no-repeat}input[type=date]{-webkit-appearance:none;appearance:none}input[type=date]::-webkit-date-and-time-value{text-align:left}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Figtree,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
@@ -92,6 +94,8 @@ form input,form select{width:100%;min-height:52px;border:1px solid var(--line);b
 .locked #app,.locked nav{display:none}
 #gate{max-width:480px;margin:auto;padding:28px 16px 40px}#gate h1{margin-bottom:10px}#gate p{color:var(--soft);margin:0 0 16px}
 #gate form{background:var(--card);border-radius:22px;padding:20px;margin:0}#gate a{color:var(--up);font-weight:600}
+#gNew{display:grid;gap:14px}#gNew[hidden],#gKeepRow[hidden],#gCodeRow[hidden],#ios[hidden]{display:none}#gKeepRow{display:flex;align-items:center;gap:10px;min-height:44px}#gKeep{width:22px;height:22px;min-height:0;margin:0;flex:none;accent-color:var(--green,#0a6b4b)}
+#ios{display:grid;gap:14px}#ios button,#gForgot{background:var(--bg);width:100%}
 #gate ol{padding-left:22px;margin:0;display:grid;gap:10px}#gErr{color:var(--red)!important;font-weight:600;margin:0!important}
 @media(min-width:900px){
  #app{padding-left:264px;padding-right:32px;margin:0 auto;padding-bottom:48px}
@@ -106,11 +110,12 @@ form input,form select{width:100%;min-height:52px;border:1px solid var(--line);b
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <div class="awn" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-<div id="gate" hidden><h1>Contas da loja</h1><p id="gWait" role="status" hidden>A abrir os teus registos…</p>
-<form id="gForm" novalidate hidden><p style="margin:0">Os registos estão num repositório privado do GitHub. Para os abrir neste aparelho, precisas da tua chave.</p>
-<ol><li><a href="https://github.com/settings/personal-access-tokens/new?name=Contas+da+loja&amp;description=App+Contas+da+loja&amp;target_name=techpointbragatech&amp;expires_in=366&amp;contents=write" target="_blank" rel="noopener noreferrer">Criar a chave no GitHub</a></li><li>Em <b>Repository access</b>, escolhe <b>Only select repositories</b> e depois <b>contas-da-loja</b>.</li><li>Carrega em <b>Generate token</b>, copia a chave e cola-a aqui.</li></ol>
-<label>Chave<input id="gKey" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label><p id="gErr" role="alert" hidden></p>
-<button class="go" id="gGo" type="submit">Abrir a loja</button><p style="margin:0;font-size:14px">A chave fica só neste aparelho e só abre este repositório. Não a mostres a ninguém.</p></form></div>
+<div id="gate" hidden><h1>Contas da loja</h1><form id="gForm" novalidate><p id="gText" style="margin:0"></p>
+<div id="gNew"><ol><li><a href="https://github.com/settings/personal-access-tokens/new?name=Contas+da+loja&amp;description=App+Contas+da+loja&amp;target_name=techpointbragatech&amp;expires_in=366&amp;contents=write" target="_blank" rel="noopener noreferrer">Criar a chave no GitHub</a></li><li>Em <b>Repository access</b>, escolhe <b>Only select repositories</b> e depois <b>contas-da-loja</b>.</li><li>Carrega em <b>Generate token</b>, copia a chave e cola-a aqui.</li></ol>
+<label>Chave do GitHub<input id="gKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label></div>
+<label id="gCodeRow"><span id="gCodeL">Código</span><input id="gCode" type="password" autocapitalize="off" spellcheck="false" maxlength="64"></label><label id="gKeepRow"><input id="gKeep" type="checkbox" checked>Memorizar neste aparelho</label><p id="gErr" role="alert" hidden></p>
+<button class="go" id="gGo" type="submit">Abrir</button><button type="button" id="gForgot" hidden>Esqueci-me do código</button></form>
+<div id="ios" class="card" hidden><b>Põe a app no iPhone</b><ol><li>Toca em <b>Partilhar</b>, o quadrado com a seta para cima. Se não o vires, toca primeiro em <b>···</b>.</li><li>Escolhe <b>Adicionar ao ecrã principal</b> e depois <b>Adicionar</b>.</li><li>Abre a app pelo novo ícone verde. É lá que pões a chave e o código.</li></ol><button type="button" id="iosGo">Continuar no Safari</button></div></div>
 <div id="app">
 <header><h1>Contas da loja</h1><div class="seg" role="group" aria-label="Ver por"><button id="mMes" aria-pressed="true">Mês</button><button id="mAno" aria-pressed="false">Ano</button></div></header>
 <div class="row per"><button id="prev" aria-label="Período anterior">←</button><span id="label" aria-live="polite"></span><button id="next" aria-label="Período seguinte">→</button></div>
@@ -120,7 +125,7 @@ form input,form select{width:100%;min-height:52px;border:1px solid var(--line);b
 <div class="hero"><div><small>Lucro</small><div id="fProfit">–</div><p id="sProfit">A carregar…</p></div><div id="bars" role="group" aria-label="Lucro por mês"></div></div>
 <div class="trio"><div class="card"><small>Gastei</small><strong id="fSpent">–</strong><small id="sSpent"></small></div><div class="card"><small>Vendi</small><strong id="fSold">–</strong><small id="sSold"></small></div><div class="card wide"><div><small>Stock por vender</small><strong id="fStock">–</strong></div><small>Ao preço de custo</small></div></div>
 <div class="row sp"><h2>Últimos movimentos</h2></div><div class="moves" id="recent"></div>
-<div class="row sp"><button class="ghost" id="inst" hidden>Instalar no computador</button><button class="ghost" id="exit" hidden>Sair neste aparelho</button><small id="ver"></small></div>
+<div class="row sp"><button class="ghost" id="inst" hidden>Instalar no computador</button><button class="ghost" id="lock" hidden>Bloquear</button><button class="ghost" id="exit" hidden>Sair neste aparelho</button><small id="ver"></small></div>
 </section>
 <section id="v-produtos" hidden><input class="find" id="qp" type="search" placeholder="Procurar produto" aria-label="Procurar produto"><div id="prods"></div>
 <p class="foot">Toca num produto para mudar o nome, o preço de venda ou a foto. O custo é a média do que pagaste pelo stock disponível. A barra mostra que parte do preço de venda é custo (cinzento) e que parte é lucro (verde). O vermelho é o que ficou por recuperar quando vendes abaixo do custo.</p></section>
@@ -142,6 +147,6 @@ form input,form select{width:100%;min-height:52px;border:1px solid var(--line);b
 <label>Nome do produto<input id="pName" autocomplete="off" maxlength="120"></label><label>Preço de venda por unidade (€)<input id="pPrice" inputmode="decimal" autocomplete="off" placeholder="Ex.: 15,00"></label><div id="pCalc" role="status" hidden></div><p id="pErr" role="alert" hidden></p>
 <div class="row"><button type="button" id="pCancel">Cancelar</button><button class="go" id="pSave" type="submit">Guardar</button></div></form></dialog>
 <div id="toast" role="status" hidden><span id="tMsg"></span><button id="tBtn">Anular</button></div>
-<script charset="utf-8" src="calc.js?v=5"></script>
-<script charset="utf-8" src="store.js?v=5"></script>
-<script charset="utf-8" src="app.js?v=5"></script></body></html>
+<script charset="utf-8" src="calc.js?v=6"></script>
+<script charset="utf-8" src="store.js?v=6"></script>
+<script charset="utf-8" src="app.js?v=6"></script></body></html>
