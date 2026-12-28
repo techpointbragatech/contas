@@ -7,7 +7,7 @@ const TXT={compra:['Nova compra','Editar compra','Compra'],venda:['Nova venda','
 const MANY={compra:['compra','compras','Registar compra'],venda:['venda','vendas','Registar venda'],despesa:['despesa','despesas','Registar despesa']};
 const FIELDS=['product','qty','mode','value','date','sale'];
 const host=window.claude?.use?window.claude:window.Loja;
-let kind='compra';
+let kind='compra',caixa=null;
 let metas=new Map(),prod=null,shot=null,auto='',autoSale='';
 let regs=[],ready=false,col=null,downloads=null,period=today().slice(0,7),edit=null,dateTouched=false,undo=null,tTimer,busy=false;
 
@@ -56,6 +56,7 @@ function render(){
   $('sSold').textContent=s.sold?`Custou-te ${eur(s.cogs)}`:'Ainda sem vendas';
   $('sProfit').textContent=s.sold?`${num(Math.round(s.profit/s.sold*1000)/10)}% do que vendeste`:s.spent?'Ainda sem vendas neste período':'Sem movimentos neste período';
   $('fStock').textContent=eur(s.stockValue);
+  cashCard();
   const bad=Calc.missing(regs);
   if(bad.total)note(`Há vendas sem stock suficiente: ${[...new Set(bad.list.map(x=>x.product))].join(', ')}. O lucro está acima do real até registares a compra em falta.`);else if(!stale)note('');
   chart();
@@ -73,6 +74,25 @@ function render(){
   $('list').innerHTML=moves(l)||`<p class="empty">${q?'Nada encontrado.':`Sem ${many} neste período.`}</p>`;
   $('recent').innerHTML=moves(all.slice(0,5))||(regs.length?'<p class="empty">Sem movimentos neste período.</p>':'<div class="empty"><p>Começa pela primeira compra: o produto, quantos compraste e quanto pagaste.</p><button class="go" data-new="compra">Registar compra</button></div>');
   $('names').innerHTML=[...new Map(regs.filter(r=>r.type!=='despesa').map(r=>[Calc.key(r.product),r.product]).reverse())].map(([,n])=>`<option value="${esc(n)}">`).join('');
+}
+// Diz se a loja está com lucro ou prejuízo desde o início e quanto dinheiro há para investir.
+function cashCard(){
+  $('cash').hidden=!regs.length;if(!regs.length)return;
+  const h=Calc.health(regs,caixa,today()),t=tone(h.profit),can=h.cash>0;
+  $('hTone').textContent=t==='pos'?'Estás com lucro':t==='neg'?'Estás com prejuízo':'Sem lucro nem prejuízo';$('hTone').className=t;
+  $('hProfit').textContent=eur(Math.abs(h.profit));$('hProfit').className=t;
+  $('hInv').textContent=eur(Math.max(0,h.cash));$('hInv').className=can?'pos':'neg';
+  $('hWhy').textContent=can?'É o dinheiro que sobra depois de pagares as compras e as despesas.':h.cash===0?'As vendas pagaram o que gastaste, mas ainda não sobra dinheiro.':`Ainda te faltam ${eur(-h.cash)} em vendas para recuperares o que gastaste.`;
+  $('hSum').innerHTML=(caixa===null?'':`<span>Dinheiro no início <b>${eur(caixa)}</b></span>`)+`<span>Vendas <b>${h.sold?'+':''}${eur(h.sold)}</b></span><span>Compras e despesas <b>${h.spent?'−':''}${eur(h.spent)}</b></span>`+(h.stock?`<span>Parado em stock <b>${eur(h.stock)}</b></span>`:'');
+  $('hEdit').hidden=!host?.change;$('hEdit').textContent=caixa===null?'Pôr o dinheiro com que comecei':'Mudar o dinheiro do início';
+}
+function openCash(){$('mVal').value=caixa===null?'':dec(caixa);$('mErr').hidden=true;$('mdlg').showModal();if(!matchMedia('(pointer:coarse)').matches)$('mVal').focus()}
+async function saveCash(ev){
+  ev.preventDefault();if(busy)return;const t=$('mVal').value.trim(),v=t?Math.round(Calc.parseNum(t)*100):null,bad=m=>{$('mErr').textContent=m;$('mErr').hidden=false};
+  if(Number.isNaN(v))return bad('Escreve um valor válido, por exemplo 200,00.');
+  busy=true;$('mSave').disabled=true;
+  try{await host.change(m=>{if(v===null)m.delete('caixa');else m.set('caixa',{id:'caixa',type:'caixa',start:v})},'Alterar dinheiro do início');$('mdlg').close();toast('Dinheiro do início guardado')}
+  catch(e){bad(saveErr(e))}finally{busy=false;$('mSave').disabled=false}
 }
 const VIEWS=['inicio','produtos','movimentos'];
 function show(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'inicio';VIEWS.forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x)[x===v?'setAttribute':'removeAttribute']('aria-current','page')});scrollTo(0,0);fill()}
@@ -212,10 +232,11 @@ $('del').onclick=()=>del(edit.id);$('qp').oninput=render;
 $('kCancel').onclick=()=>$('kdlg').close();
 $('cYes').onclick=()=>reply(true);$('cNo').onclick=()=>reply(false);$('cdlg').onclose=()=>{if(!$('cdlg').open)reply(false)};
 // O browser pode fechar uma janela com Escape sem avisar; aqui passa sempre pela pergunta.
-addEventListener('keydown',e=>{if(e.key!=='Escape'||e.isComposing)return;const g=$('cdlg').open?null:[$('dlg'),$('pdlg')].find(x=>x.open);if($('cdlg').open){e.preventDefault();reply(false)}else if(g){e.preventDefault();leave(g)}},true);
-addEventListener('beforeunload',e=>{if(($('dlg').open||$('pdlg').open)&&!document.body.dataset.leave)e.preventDefault()});
-for(const g of [$('dlg'),$('pdlg'),$('kdlg'),$('cdlg')])g.onclick=e=>{if(e.target===g&&!busy){const r=g.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right){if(g===$('dlg')||g===$('pdlg'))leave(g);else g.close()}}};
-for(const id of ['dlg','pdlg'])$(id).oncancel=e=>{if(e.target!==$(id))return;e.preventDefault();leave($(id))};$('pCancel').onclick=()=>leave($('pdlg'));$('pForm').onsubmit=saveProduct;
+addEventListener('keydown',e=>{if(e.key!=='Escape'||e.isComposing)return;const g=$('cdlg').open?null:[$('dlg'),$('pdlg'),$('mdlg')].find(x=>x.open);if($('cdlg').open){e.preventDefault();reply(false)}else if(g){e.preventDefault();leave(g)}},true);
+addEventListener('beforeunload',e=>{if(($('dlg').open||$('pdlg').open||$('mdlg').open)&&!document.body.dataset.leave)e.preventDefault()});
+for(const g of [$('dlg'),$('pdlg'),$('kdlg'),$('cdlg'),$('mdlg')])g.onclick=e=>{if(e.target===g&&!busy){const r=g.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right){if(g!==$('kdlg')&&g!==$('cdlg'))leave(g);else g.close()}}};
+$('hEdit').onclick=openCash;$('mForm').onsubmit=saveCash;$('mCancel').onclick=()=>leave($('mdlg'));$('mVal').oninput=()=>$('mErr').hidden=true;
+for(const id of ['dlg','pdlg','mdlg'])$(id).oncancel=e=>{if(e.target!==$(id))return;e.preventDefault();leave($(id))};$('pCancel').onclick=()=>leave($('pdlg'));$('pForm').onsubmit=saveProduct;
 $('pPrice').oninput=()=>{pErr();pCalc()};$('pCam').onchange=$('pFile').onchange=pick;$('pDel').onclick=()=>{shot=null;preview(null)};
 $('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);
 $('mMes').onclick=()=>{if(period.length===4){const t=today();period=t.startsWith(period)?t.slice(0,7):period+'-12';render()}};
@@ -238,6 +259,7 @@ async function start(){
   col=db.collection('registos');
   col.onSnapshot(s=>{
     metas=new Map(s.docs.map(d=>d.data()).filter(d=>d.type==='produto').map(d=>[Calc.key(d.product),d]));
+    const c=s.docs.map(d=>d.data()).find(d=>d.type==='caixa')?.start;caixa=Number.isInteger(c)&&c>=0?c:null;
     regs=s.docs.map(d=>({...d.data(),id:d.id})).filter(r=>TXT[r.type]&&typeof r.date==='string'&&(r.type==='despesa'||r.qty>0));got=true;
     if(!s.metadata.fromCache){clearTimeout(timer);stale=false;ready=true;note('')}
     render();tryRestore();

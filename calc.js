@@ -60,6 +60,12 @@ const Calc = (() => {
     return { cost, profit: price - cost, margin: price > 0 ? (price - cost) / price * 100 : null, all: Math.round(price * p.stock) - p.stockValue };
   }
 
+  // Situação da loja desde o início até hoje. cash = dinheiro que sobra: início + vendas - compras - despesas.
+  function health(regs, start, today) {
+    const s = summary(regs.filter(r => r.date <= today), '');
+    return { profit: s.profit, sold: s.sold, spent: s.spent, stock: s.stockValue, cash: (start || 0) + s.sold - s.spent };
+  }
+
   function toCSV(regs) {
     const txt = s => { s = String(s ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
     const num = n => String(n).replace('.', ',');
@@ -67,6 +73,6 @@ const Calc = (() => {
       r.type === 'despesa' ? '' : num((r.total / 100 / r.qty).toFixed(2)), num((r.total / 100).toFixed(2))].join(';'));
     return '\ufeff' + ['Data;Tipo;Produto ou despesa;Quantidade;Valor por unidade;Total', ...rows].join('\r\n') + '\r\n';
   }
-  return { key, parseNum, order, summary, missing, forecast, toCSV };
+  return { key, parseNum, order, summary, missing, forecast, health, toCSV };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;
