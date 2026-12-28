@@ -11,6 +11,16 @@ let kind='compra';
 let metas=new Map(),prod=null,shot=null,auto='',autoSale='';
 let regs=[],ready=false,col=null,downloads=null,period=today().slice(0,7),edit=null,dateTouched=false,undo=null,tTimer,busy=false;
 
+// Pergunta antes de sair ou apagar. Devolve true só se a pessoa confirmar.
+let answer=null;
+function ask(title,text,yes,no='Continuar aqui'){
+  if(answer)return Promise.resolve(false);
+  $('cT').textContent=title;$('cMsg').textContent=text;$('cYes').textContent=yes;$('cNo').textContent=no;$('cdlg').showModal();$('cNo').focus();
+  return new Promise(r=>answer=r);
+}
+function reply(v){const r=answer;answer=null;if($('cdlg').open)$('cdlg').close();r?.(v)}
+window.perguntar=ask;
+async function leave(g){if(busy||!g.open)return;if(await ask('Queres mesmo sair?','O que escreveste e ainda não guardaste perde-se.','Sair sem guardar','Continuar a editar')&&!busy)g.close()}
 const note=m=>{$('note').hidden=!m;$('note').textContent=m||''};
 function label(){if(period.length===4)return period;const [y,m]=period.split('-');const s=new Date(+y,m-1,1).toLocaleDateString('pt-PT',{month:'long'});return s[0].toUpperCase()+s.slice(1)+' '+y}
 function money(id,c){$(id).textContent=eur(c)}
@@ -124,6 +134,7 @@ async function del(id){
   const r=regs.find(r=>r.id===id);if(!r||busy)return;
   const s=shortBy(regs.filter(x=>x.id!==id));
   if(s)return fail(`Não dá para apagar: já vendeste “${s.product}” desta compra. Apaga primeiro a venda.`);
+  if(!await ask(`Apagar esta ${MANY[r.type][0]}?`,`${r.product}, ${eur(r.total)}.`,'Apagar','Não apagar')||busy)return;
   busy=true;
   try{await col.doc(id).delete();$('dlg').close();const {id:_,...b}=r;toast(TXT[r.type][2]+' apagada',()=>col.doc(id).set(b))}
   catch(e){fail(saveErr(e))}finally{busy=false}
@@ -197,13 +208,17 @@ addEventListener('hashchange',show);show();
 document.querySelector('nav').addEventListener('click',e=>{const l=e.target.closest('a');if(l){e.preventDefault();const h=l.getAttribute('href');if(location.hash===h)scrollTo(0,0);else location.hash=h}});
 $('del').onclick=()=>del(edit.id);$('qp').oninput=render;
 $('kCancel').onclick=()=>$('kdlg').close();
-for(const g of [$('dlg'),$('pdlg'),$('kdlg')])g.onclick=e=>{if(e.target===g&&!busy){const r=g.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)g.close()}};
-$('pdlg').oncancel=e=>{if(busy)e.preventDefault()};$('pCancel').onclick=()=>{if(!busy)$('pdlg').close()};$('pForm').onsubmit=saveProduct;
+$('cYes').onclick=()=>reply(true);$('cNo').onclick=()=>reply(false);$('cdlg').onclose=()=>{if(!$('cdlg').open)reply(false)};
+// O browser pode fechar uma janela com Escape sem avisar; aqui passa sempre pela pergunta.
+addEventListener('keydown',e=>{if(e.key!=='Escape'||e.isComposing)return;const g=$('cdlg').open?null:[$('dlg'),$('pdlg')].find(x=>x.open);if($('cdlg').open){e.preventDefault();reply(false)}else if(g){e.preventDefault();leave(g)}},true);
+addEventListener('beforeunload',e=>{if(($('dlg').open||$('pdlg').open)&&!document.body.dataset.leave)e.preventDefault()});
+for(const g of [$('dlg'),$('pdlg'),$('kdlg'),$('cdlg')])g.onclick=e=>{if(e.target===g&&!busy){const r=g.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right){if(g===$('dlg')||g===$('pdlg'))leave(g);else g.close()}}};
+for(const id of ['dlg','pdlg'])$(id).oncancel=e=>{if(e.target!==$(id))return;e.preventDefault();leave($(id))};$('pCancel').onclick=()=>leave($('pdlg'));$('pForm').onsubmit=saveProduct;
 $('pPrice').oninput=()=>{pErr();pCalc()};$('pCam').onchange=$('pFile').onchange=pick;$('pDel').onclick=()=>{shot=null;preview(null)};
 $('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);
 $('mMes').onclick=()=>{if(period.length===4){const t=today();period=t.startsWith(period)?t.slice(0,7):period+'-12';render()}};
 $('mAno').onclick=()=>{period=period.slice(0,4);render()};
-$('q').oninput=render;$('form').onsubmit=submit;$('cancel').onclick=()=>{if(!busy)$('dlg').close()};$('dlg').oncancel=e=>{if(busy)e.preventDefault()};
+$('q').oninput=render;$('form').onsubmit=submit;$('cancel').onclick=()=>leave($('dlg'));
 $('form').oninput=e=>{if(e.target.id==='date')dateTouched=true;if(e.target.id==='product')suggest();$('err').hidden=true;live();keep()};
 $('tBtn').onclick=async()=>{$('toast').hidden=true;const u=undo;undo=null;if(u)try{await u()}catch(e){toast(saveErr(e))}};
 $('csv').onclick=async()=>{if(!regs.length)return toast('Ainda não há registos para exportar.');try{await downloads.save({filename:`contas-da-loja-${today()}.csv`,data:Calc.toCSV(regs)})}catch(e){if(e?.code!=='declined')toast('Não foi possível exportar o ficheiro.')}};

@@ -69,8 +69,9 @@ if (typeof module !== 'undefined') module.exports = { createStore, seal, unseal 
 else if (!window.claude?.use) {
   const KEY = 'contas-da-loja:chave', PHOTOS = 'contas-da-loja:fotos', SEAL = 'contas-da-loja:cofre', TRIES = 'contas-da-loja:tentativas', LOCK = 5 * 60000, $ = id => document.getElementById(id);
   let key = null; try { key = localStorage.getItem(KEY); } catch {}
-  const store = createStore({ ...LOJA, fetch: (...a) => fetch(...a), token: () => key, onAuth: () => { if (entered) { forget(); location.reload(); } } });
+  const store = createStore({ ...LOJA, fetch: (...a) => fetch(...a), token: () => key, onAuth: () => { if (entered) { forget(); go(); } } });
   const forget = () => { try { [KEY, SEAL, TRIES].forEach(k => localStorage.removeItem(k)); } catch {} try { caches.delete(PHOTOS).catch(() => {}); } catch {} };
+  const go = () => { document.body.dataset.leave = 1; location.reload(); }; // recarrega sem o aviso de formulário aberto
   let entered = false, regs = new Map(), listeners = [], last = '';
   const emit = map => {
     const now = JSON.stringify([...map]); regs = map;
@@ -153,8 +154,8 @@ else if (!window.claude?.use) {
         else { if (mode === 'auto') $('gText').textContent = 'Este aparelho está memorizado.'; say(e.texto || 'Não foi possível abrir os registos.'); }
       } finally { $('gGo').disabled = false; }
     };
-    $('lock').onclick = () => { try { localStorage.removeItem(KEY); } catch {} location.reload(); };
-    $('exit').onclick = $('gForgot').onclick = () => { forget(); location.reload(); };
+    $('lock').onclick = async () => { if (!await window.perguntar('Bloquear a app?', 'Para voltares a entrar, vais precisar do teu código.', 'Bloquear', 'Cancelar')) return; try { localStorage.removeItem(KEY); } catch {} location.reload(); };
+    $('exit').onclick = $('gForgot').onclick = async () => { if (await window.perguntar('Queres mesmo sair?', 'Vais precisar da chave do GitHub para voltar a entrar neste aparelho. Os registos não se perdem.', 'Sair', 'Cancelar')) { forget(); go(); } };
     let sealed = null; try { sealed = localStorage.getItem(SEAL); } catch {}
     show(sealed ? key ? 'auto' : 'locked' : key ? 'first' : 'new');
     if (mode === 'auto') return $('gForm').requestSubmit();
@@ -164,7 +165,7 @@ else if (!window.claude?.use) {
   });
   // Num aparelho não memorizado, volta a pedir o código depois de 5 minutos em segundo plano.
   let away = 0;
-  document.addEventListener('visibilitychange', () => { if (document.hidden) away = Date.now(); else if (entered && away && Date.now() - away > LOCK && !localStorage.getItem(KEY)) location.reload(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) away = Date.now(); else if (entered && away && Date.now() - away > LOCK && !localStorage.getItem(KEY)) go(); });
 
   // Ao abrir ou voltar à app, vê se há uma versão nova e recarrega. Nunca a meio de um formulário, e só uma vez por versão.
   const version = t => +(/app\.js\?v=(\d+)/.exec(t) || [])[1] || 0, mine = +(/\?v=(\d+)/.exec(document.currentScript.src) || [])[1] || 0;
