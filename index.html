@@ -3,7 +3,7 @@
 <title>Contas da loja</title>
 <meta name="claude:search" content="Aplicação para uma loja de revenda registar compras, vendas e despesas. Mostra o lucro, o que se gastou e vendeu por mês ou ano, com gráfico, preço de custo, margem e stock por produto. Parece uma app de telemóvel, com toldo às riscas verdes, cartões e separadores Início, Produtos e Movimentos. Também: gestão de stock, controlo de custos, livro de caixa.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; manifest-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; manifest-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a6b4b"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contas">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
@@ -119,7 +119,7 @@ form input,form select{width:100%;min-height:52px;border:1px solid var(--line);b
 <div class="hero"><div><small>Lucro</small><div id="fProfit">–</div><p id="sProfit">A carregar…</p></div><div id="bars" role="group" aria-label="Lucro por mês"></div></div>
 <div class="trio"><div class="card"><small>Gastei</small><strong id="fSpent">–</strong><small id="sSpent"></small></div><div class="card"><small>Vendi</small><strong id="fSold">–</strong><small id="sSold"></small></div><div class="card wide"><div><small>Stock por vender</small><strong id="fStock">–</strong></div><small>Ao preço de custo</small></div></div>
 <div class="row sp"><h2>Últimos movimentos</h2></div><div class="moves" id="recent"></div>
-<div class="row sp"><button class="ghost" id="inst" hidden>Instalar no computador</button><button class="ghost" id="exit" hidden>Sair neste aparelho</button></div>
+<div class="row sp"><button class="ghost" id="inst" hidden>Instalar no computador</button><button class="ghost" id="exit" hidden>Sair neste aparelho</button><small id="ver"></small></div>
 </section>
 <section id="v-produtos" hidden><input class="find" id="qp" type="search" placeholder="Procurar produto" aria-label="Procurar produto"><div id="prods"></div>
 <p class="foot">Toca num produto para mudar o nome, o preço de venda ou a foto. O custo é a média do que pagaste pelo stock disponível. A barra mostra que parte do preço de venda é custo (cinzento) e que parte é lucro (verde). O vermelho é o que ficou por recuperar quando vendes abaixo do custo.</p></section>
@@ -140,6 +140,6 @@ form input,form select{width:100%;min-height:52px;border:1px solid var(--line);b
 <label>Nome do produto<input id="pName" autocomplete="off" maxlength="120"></label><label>Preço de venda por unidade (€)<input id="pPrice" inputmode="decimal" autocomplete="off" placeholder="Ex.: 15,00"></label><div id="pCalc" role="status" hidden></div><p id="pErr" role="alert" hidden></p>
 <div class="row"><button type="button" id="pCancel">Cancelar</button><button class="go" id="pSave" type="submit">Guardar</button></div></form></dialog>
 <div id="toast" role="status" hidden><span id="tMsg"></span><button id="tBtn">Anular</button></div>
-<script charset="utf-8" src="calc.js?v=3"></script>
-<script charset="utf-8" src="store.js?v=3"></script>
-<script charset="utf-8" src="app.js?v=3"></script></body></html>
+<script charset="utf-8" src="calc.js?v=4"></script>
+<script charset="utf-8" src="store.js?v=4"></script>
+<script charset="utf-8" src="app.js?v=4"></script></body></html>

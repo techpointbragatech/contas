@@ -117,5 +117,19 @@ else if (!window.claude?.use) {
     $('exit').onclick = () => { forget(); location.reload(); };
     if (key) { document.body.classList.add('locked'); $('gate').hidden = false; $('gForm').hidden = true; $('gWait').hidden = false; attempt(key); } else gate();
   });
+  // Ao abrir ou voltar à app, vê se há uma versão nova e recarrega. Nunca a meio de um formulário, e só uma vez por versão.
+  const version = t => +(/app\.js\?v=(\d+)/.exec(t) || [])[1] || 0, mine = +(/\?v=(\d+)/.exec(document.currentScript.src) || [])[1] || 0;
+  let checked = 0;
+  const update = async () => {
+    if (document.hidden || Date.now() - checked < 30000) return; checked = Date.now();
+    try {
+      const r = await fetch('index.html', { cache: 'reload' }); if (!r.ok) return;
+      const v = version(await r.text());
+      if (v <= mine || busy || document.querySelector('dialog[open]') || $('gKey').value || sessionStorage.getItem('versao') === String(v)) return;
+      sessionStorage.setItem('versao', v); location.reload();
+    } catch {}
+  };
+  $('ver').textContent = 'Versão ' + mine;
+  update(); addEventListener('focus', update); addEventListener('pageshow', update); document.addEventListener('visibilitychange', update); setInterval(update, 300000);
   window.Loja = { ready, photos, change: save, use: async n => n === 'db' ? db : n === 'downloads' ? downloads : null };
 }
