@@ -23,7 +23,9 @@ window.perguntar=ask;
 async function leave(g){if(busy||!g.open)return;if(await ask('Queres mesmo sair?','O que escreveste e ainda não guardaste perde-se.','Sair sem guardar','Continuar a editar')&&!busy)g.close()}
 const note=m=>{$('note').hidden=!m;$('note').textContent=m||''};
 function label(){if(period.length===4)return period;const [y,m]=period.split('-');const s=new Date(+y,m-1,1).toLocaleDateString('pt-PT',{month:'long'});return s[0].toUpperCase()+s.slice(1)+' '+y}
-function money(id,c){$(id).textContent=eur(c)}
+// Verde para o que entra ou dá lucro, vermelho para o que sai ou dá prejuízo, sem cor no zero.
+const tone=c=>Math.round(c)>0?'pos':Math.round(c)<0?'neg':'';
+function money(id,c,t=''){$(id).textContent=eur(c);$(id).className=t}
 const hue=k=>[...k].reduce((h,c)=>(h*31+c.charCodeAt(0))%6,7);
 const face=p=>{const f=metas.get(p.key)?.photo;return `<i class="face f${hue(p.key)}"${f?` data-photo="${esc(f)}"`:''} aria-hidden="true">${esc([...p.name][0]?.toLocaleUpperCase('pt'))}</i>`};
 const priceOf=k=>{const v=metas.get(k)?.price;return Number.isInteger(v)&&v>=0?v:null},dec=c=>(c/100).toFixed(2).replace('.',',');
@@ -32,7 +34,7 @@ const ICON={compra:'<path d="M4 8h16l-1.5 12h-13zM8.5 8a3.5 3.5 0 0 1 7 0"/>',ve
 for(const id of ['reg','kinds'])$(id).innerHTML=Object.keys(TXT).map(t=>`<button type="button" class="kind" data-new="${t}" disabled><i class="ic ${t}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[t]}</svg></i><span>${TXT[t][2]}</span></button>`).join('');
 const day=d=>{const t=today();if(d===t)return'Hoje';const y=new Date();y.setDate(y.getDate()-1);if(d===y.getFullYear()+'-'+pad(y.getMonth()+1)+'-'+pad(y.getDate()))return'Ontem';const [a,m,g]=d.split('-');return new Date(+a,m-1,+g).toLocaleDateString('pt-PT',{weekday:'long',day:'numeric',month:'long'})};
 const moves=l=>{let last='';return l.map(r=>{const h=r.date!==last?`<h3>${esc(day(r.date))}</h3>`:'';last=r.date;
-  return h+`<button class="mv" data-edit="${esc(r.id)}"><i class="ic ${r.type}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[r.type]}</svg></i><span><b>${esc(r.product)}</b><small>${TXT[r.type][2]}${r.type==='despesa'?'':`, ${num(r.qty)} × ${eur(r.total/r.qty)}`}</small></span><strong class="${r.type}">${r.type==='venda'?'+':'−'}${eur(r.total)}</strong></button>`}).join('')};
+  return h+`<button class="mv" data-edit="${esc(r.id)}"><i class="ic ${r.type}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[r.type]}</svg></i><span><b>${esc(r.product)}</b><small>${TXT[r.type][2]}${r.type==='despesa'?'':`, ${num(r.qty)} × ${eur(r.total/r.qty)}`}</small></span><strong class="${r.type==='venda'?'pos':'neg'}">${r.type==='venda'?'+':'−'}${eur(r.total)}</strong></button>`}).join('')};
 
 function chart(){
   const y=+period.slice(0,4),list=[];
@@ -49,7 +51,7 @@ function render(){
   if(!ready)return;
   document.body.classList.add('ready');
   const s=Calc.summary(regs,period);
-  money('fSpent',s.spent);money('fSold',s.sold);money('fProfit',s.profit);
+  money('fSpent',s.spent,tone(-s.spent));money('fSold',s.sold,tone(s.sold));money('fProfit',s.profit);$('hero').classList.toggle('loss',tone(s.profit)==='neg');$('hName').textContent=tone(s.profit)==='neg'?'Prejuízo':'Lucro';
   $('sSpent').textContent=`Compras ${eur(s.purchases)}, despesas ${eur(s.expenses)}`;
   $('sSold').textContent=s.sold?`Custou-te ${eur(s.cogs)}`:'Ainda sem vendas';
   $('sProfit').textContent=s.sold?`${num(Math.round(s.profit/s.sold*1000)/10)}% do que vendeste`:s.spent?'Ainda sem vendas neste período':'Sem movimentos neste período';
@@ -62,12 +64,12 @@ function render(){
   $('prods').innerHTML=ps.map(q=>{const pv=priceOf(q.key),fc=pv===null?null:Calc.forecast(q,pv),p=fc?{...q,unitCost:fc.cost,unitSale:pv,unitProfit:fc.profit}:q;const loss=p.unitProfit!==null&&p.unitProfit<0,w=loss?p.unitSale/p.unitCost*100:p.unitSale?p.unitCost/p.unitSale*100:100;
     return `<article><div class="top"><button class="who" data-prod="${esc(p.key)}" ${host?.change?'':'disabled'} aria-label="Editar ${esc(p.name)}">${face(p)}<span><b>${esc(p.name)}</b><small>${num(p.stock)} em stock${p.soldQty?`, ${num(p.soldQty)} vendidos`:''}</small></span></button><button class="sell" data-sell="${esc(p.key)}" ${p.stock>0?'':'disabled'} aria-label="Vender ${esc(p.name)}">Vender</button></div>
     ${p.unitSale===null?'':`<div class="split" aria-hidden="true"><i style="width:${w}%"></i><i class="${loss?'dn':'up'}"></i></div>`}
-    <dl><div><dt>Custo/un.</dt><dd>${p.unitCost===null?'–':eur(p.unitCost)}</dd></div><div><dt>${fc?'Preço de venda':'Venda/un.'}</dt><dd>${p.unitSale===null?'–':eur(p.unitSale)}</dd></div><div><dt>Lucro/un.</dt><dd class="${loss?'neg':''}">${p.unitProfit===null?'–':eur(p.unitProfit)}</dd></div><div><dt>Lucro total</dt><dd class="${p.profit<0?'neg':''}">${p.soldQty?eur(p.profit):'–'}</dd></div></dl>${host?.change&&pv===null?`<button class="sell ask" data-prod="${esc(p.key)}" data-ask="1">Pôr preço de venda</button>`:''}</article>`}).join('')
+    <dl><div><dt>Custo/un.</dt><dd>${p.unitCost===null?'–':eur(p.unitCost)}</dd></div><div><dt>${fc?'Preço de venda':'Venda/un.'}</dt><dd>${p.unitSale===null?'–':eur(p.unitSale)}</dd></div><div><dt>Lucro/un.</dt><dd class="${p.unitProfit===null?'':tone(p.unitProfit)}">${p.unitProfit===null?'–':eur(p.unitProfit)}</dd></div><div><dt>Lucro total</dt><dd class="${p.soldQty?tone(p.profit):''}">${p.soldQty?eur(p.profit):'–'}</dd></div></dl>${host?.change&&pv===null?`<button class="sell ask" data-prod="${esc(p.key)}" data-ask="1">Pôr preço de venda</button>`:''}</article>`}).join('')
     ||`<p class="empty">${qp?'Nenhum produto com esse nome.':'Os produtos aparecem aqui quando registares a primeira compra.'}</p>`;
   fill();
   const all=Calc.order(regs).filter(r=>r.date.startsWith(period)).reverse(),own=all.filter(r=>r.type===kind),l=own.filter(r=>!q||Calc.key(r.product).includes(q)),[one,many,add]=MANY[kind];
   document.querySelectorAll('[data-kind]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.kind===kind));
-  $('kSum').innerHTML=`<div><small>${own.length} ${own.length===1?one:many}</small><strong>${eur(own.reduce((s,r)=>s+r.total,0))}</strong></div><button class="go" data-new="${kind}">${add}</button>`;
+  $('kSum').innerHTML=`<div><small>${own.length} ${own.length===1?one:many}</small><strong class="${own.length?kind==='venda'?'pos':'neg':''}">${eur(own.reduce((s,r)=>s+r.total,0))}</strong></div><button class="go" data-new="${kind}">${add}</button>`;
   $('list').innerHTML=moves(l)||`<p class="empty">${q?'Nada encontrado.':`Sem ${many} neste período.`}</p>`;
   $('recent').innerHTML=moves(all.slice(0,5))||(regs.length?'<p class="empty">Sem movimentos neste período.</p>':'<div class="empty"><p>Começa pela primeira compra: o produto, quantos compraste e quanto pagaste.</p><button class="go" data-new="compra">Registar compra</button></div>');
   $('names').innerHTML=[...new Map(regs.filter(r=>r.type!=='despesa').map(r=>[Calc.key(r.product),r.product]).reverse())].map(([,n])=>`<option value="${esc(n)}">`).join('');
@@ -101,12 +103,12 @@ const saleOf=()=>{const t=$('sale').value.trim();return edit.type==='compra'&&t?
 function setMeta(m,name,patch){const k=Calc.key(name),n=[...m.values()].find(r=>r.type==='produto'&&Calc.key(r.product)===k)||{id:'p-'+crypto.randomUUID(),type:'produto',product:name};m.set(n.id,{...n,...patch})}
 function live(){
   const {qty,total}=read(),d=edit.type==='despesa',ok=!d&&qty>0&&total>=0;$('sum').hidden=!ok;if(!ok)return;
-  let m=`Total: ${eur(total)} (${eur(total/qty)} por unidade)`;
-  if(edit.type==='compra'){const s=saleOf();if(s!==null&&Number.isFinite(s)){const l=s-total/qty;m+=`. A vender a ${eur(s)}, ${l<0?'perdes':'ganhas'} ${eur(Math.abs(l))} por unidade${s>0?` (margem ${num(Math.round(l/s*1000)/10)}%)`:''}`}}
+  let gain=0,m=`Total: ${eur(total)} (${eur(total/qty)} por unidade)`;
+  if(edit.type==='compra'){const s=saleOf();if(s!==null&&Number.isFinite(s)){const l=s-total/qty;gain=l;m+=`. A vender a ${eur(s)}, ${l<0?'perdes':'ganhas'} ${eur(Math.abs(l))} por unidade${s>0?` (margem ${num(Math.round(l/s*1000)/10)}%)`:''}`}}
   if(edit.type==='venda'){const p=Calc.summary(regs.filter(r=>r.id!==edit.id),$('date').value||today()).products.find(p=>p.key===Calc.key($('product').value));
-    if(p&&p.stock>0){const c=p.stockValue/p.stock;m+=`. Custo ${eur(c)}, lucro ${eur(total-c*qty)}. Em stock: ${num(p.stock)}, ficam ${num(Math.max(0,Math.round((p.stock-qty)*1000)/1000))}`}
+    if(p&&p.stock>0){const c=p.stockValue/p.stock;gain=total-c*qty;m+=`. Custo ${eur(c)}, ${tone(gain)==='neg'?'prejuízo':'lucro'} ${eur(Math.abs(gain))}. Em stock: ${num(p.stock)}, ficam ${num(Math.max(0,Math.round((p.stock-qty)*1000)/1000))}`}
     if(host?.change&&!edit.id&&p&&priceOf(p.key)===null)m+='. Este preço fica guardado no produto'}
-  $('sum').textContent=m;
+  $('sum').className=tone(gain);$('sum').textContent=m;
 }
 function fail(m,f){$('err').textContent=m;$('err').hidden=false;if(f)$(f).focus()}
 function shortBy(next){const a=Calc.missing(regs).total,b=Calc.missing(next);return b.total>a?b.list.at(-1):null}
@@ -155,7 +157,7 @@ function pCalc(){
   const p=Calc.summary(regs,'9999').products.find(p=>p.key===prod),v=pPrice(),f=p&&v!==null?Calc.forecast(p,v):null,b=$('pCalc');
   if(!f){const c=p&&Calc.forecast(p,0);b.className='';b.textContent=c?`Custo: ${eur(c.cost)} por unidade. Escreve o preço de venda para veres o lucro.`:'';b.hidden=!c;return}
   b.hidden=false;b.className=f.profit<0?'bad':'';
-  b.innerHTML=`<span>Custo <b>${eur(f.cost)}</b></span><span>${f.profit<0?'Prejuízo':'Lucro'} por unidade <b>${eur(Math.abs(f.profit))}</b></span>${f.margin===null?'':`<span>Margem <b>${num(Math.round(f.margin*10)/10)}%</b></span>`}${p.stock>0?`<span>Se venderes os ${num(p.stock)} em stock <b>${eur(f.all)}</b></span>`:''}`;
+  b.innerHTML=`<span>Custo <b>${eur(f.cost)}</b></span><span>${f.profit<0?'Prejuízo':'Lucro'} por unidade <b class="${tone(f.profit)}">${eur(Math.abs(f.profit))}</b></span>${f.margin===null?'':`<span>Margem <b>${num(Math.round(f.margin*10)/10)}%</b></span>`}${p.stock>0?`<span>Se venderes os ${num(p.stock)} em stock <b class="${tone(f.all)}">${eur(f.all)}</b></span>`:''}`;
 }
 // Reduz a foto para poupar espaço e dados. Isto também retira a localização gravada pela câmara.
 async function shrink(file){
