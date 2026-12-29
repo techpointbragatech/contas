@@ -56,7 +56,7 @@ function render(){
   $('sSold').textContent=s.sold?`Custou-te ${eur(s.cogs)}`:'Ainda sem vendas';
   $('sProfit').textContent=s.sold?`${num(Math.round(s.profit/s.sold*1000)/10)}% do que vendeste`:s.spent?'Ainda sem vendas neste período':'Sem movimentos neste período';
   $('fStock').textContent=eur(s.stockValue);
-  cashCard();graph();
+  cashCard();graph();months();
   const bad=Calc.missing(regs);
   if(bad.total)note(`Há vendas sem stock suficiente: ${[...new Set(bad.list.map(x=>x.product))].join(', ')}. O lucro está acima do real até registares a compra em falta.`);else if(!stale)note('');
   chart();
@@ -92,6 +92,16 @@ function graph(){
     $('gLeg').innerHTML=SER.map(([k,n])=>`<div><small><i class="s-${k}" aria-hidden="true"></i>${n}</small><b>${eur(v[k])}</b></div>`).join('');
     document.querySelectorAll('[data-g]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.g===i))};
   gOver=null;graph.show();
+}
+// Lucro de cada mês do ano à vista, do mais recente para o mais antigo. Só meses com registos.
+function months(){
+  const y=period.slice(0,4),used=new Set(regs.map(r=>r.date.slice(0,7)).filter(d=>d.startsWith(y))),g=Calc.series(regs,y);
+  $('months').hidden=!regs.length;if(!regs.length)return;
+  const sign=c=>(tone(c)==='pos'?'+':tone(c)==='neg'?'−':'')+eur(Math.abs(c)),total=Calc.summary(regs,y).profit;
+  $('mTitle').textContent='Lucro por mês em '+y;
+  $('mList').innerHTML=g.map((w,i)=>({...w,p:y+'-'+pad(i+1),n:new Date(+y,i,1).toLocaleDateString('pt-PT',{month:'long'})})).filter(w=>used.has(w.p)).reverse()
+    .map(w=>`<button type="button" data-p="${w.p}" data-top="1"${w.p===period?' aria-current="true"':''}><span><b>${esc(w.n[0].toUpperCase()+w.n.slice(1))}</b><small>Vendas ${eur(w.sold)}, gastos ${eur(w.spent)}</small></span><strong class="${tone(w.profit)}">${sign(w.profit)}</strong></button>`).join('')||'<p class="empty">Sem registos neste ano.</p>';
+  $('mTotal').hidden=!used.size;$('mTotal').innerHTML=`<b>Total do ano</b><strong class="${tone(total)}">${sign(total)}</strong>`;
 }
 // Diz se a loja está com lucro ou prejuízo desde o início e quanto dinheiro há para investir.
 function cashCard(){
@@ -244,7 +254,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if(d.edit){const r=regs.find(r=>r.id===d.edit);if(r)openForm(r.type,r)}
   else if(d.sell){const p=Calc.summary(regs,'9999').products.find(p=>p.key===d.sell);if(p)openForm('venda',null,{product:p.name,qty:'1',mode:'un',value:'',date:today()})}
   else if(d.prod){openProduct(d.prod);if(d.ask)$('pPrice').focus()}
-  else if(d.p){period=d.p;render()}});
+  else if(d.p){period=d.p;render();if(d.top)scrollTo({top:0,behavior:'smooth'})}});
 addEventListener('hashchange',show);show();
 document.querySelector('nav').addEventListener('click',e=>{const l=e.target.closest('a');if(l){e.preventDefault();const h=l.getAttribute('href');if(location.hash===h)scrollTo(0,0);else location.hash=h}});
 $('del').onclick=()=>del(edit.id);$('qp').oninput=render;
