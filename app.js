@@ -99,8 +99,10 @@ function orderList(op){
   const gone=orders.filter(r=>r.state==='cancelada'&&String(r.cancelled).startsWith(period)),done=regs.filter(r=>r.type==='venda'&&r.date.startsWith(period)),sum=l=>l.reduce((s,r)=>s+r.total,0),rate=gone.length+done.length?Math.round(gone.length/(gone.length+done.length)*100):0;
   $('oSum').innerHTML=`<div class="card"><small>Por entregar</small><strong>${op.count}</strong><small>${eur(op.value)}</small></div><div class="card"><small>Entregues</small><strong>${done.length}</strong><small>${eur(sum(done))}</small></div><div class="card"><small>Canceladas</small><strong class="${gone.length?'neg':''}">${gone.length}</strong><small>${gone.length?`${eur(sum(gone))}, ${rate}% do total`:'Nenhuma neste período'}</small></div>`;
   document.querySelectorAll('#oTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.otab===otab));
+  const shown=orders.filter(r=>gone.includes(r)||r.refund==='falta');
+  for(const [k,n] of [['abertas',op.count],['entregues',done.length],['canceladas',shown.length]]){const e=$('n-'+k);e.hidden=!n;e.textContent=n>99?'99+':n}
   const q=Calc.key($('oq').value),hit=r=>!q||Calc.key(`${r.client||''} ${r.product} ${r.reason||''}`).includes(q),can=!!host?.change;
-  const l=(otab==='abertas'?op.list:otab==='entregues'?Calc.order(done).reverse():orders.filter(r=>gone.includes(r)||r.refund==='falta').sort((a,b)=>b.cancelled.localeCompare(a.cancelled)||b.created-a.created)).filter(hit);
+  const l=(otab==='abertas'?op.list:otab==='entregues'?Calc.order(done).reverse():shown.sort((a,b)=>b.cancelled.localeCompare(a.cancelled)||b.created-a.created)).filter(hit);
   const why=new Map();gone.forEach(r=>why.set(r.reason,(why.get(r.reason)||0)+1));const top=[...why].sort((a,b)=>b[1]-a[1])[0];
   $('oWhy').hidden=otab!=='canceladas'||gone.length<2;if(top)$('oWhy').textContent=`Motivo mais comum: ${top[0].toLowerCase()} (${top[1]} de ${gone.length}).`;
   const tag=(c,x)=>`<em class="tag ${c}">${esc(x)}</em>`,act=(d,id,x,c='')=>`<button type="button" class="sell ${c}" data-act="${d}" data-id="${esc(id)}">${x}</button>`;

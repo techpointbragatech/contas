@@ -79,7 +79,7 @@ article dl{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin:14px 
 nav{position:fixed;z-index:5;inset:auto 0 0;display:flex;gap:12px;align-items:center;background:var(--card);border-top:1px solid var(--line);padding:6px max(12px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px))}
 nav div{flex:1;display:flex}
 nav a{position:relative;flex:1 1 auto;display:grid;justify-items:center;gap:2px;padding:7px 0;font-size:12px;font-weight:500;color:var(--soft);text-decoration:none;border-radius:8px}
-#badge{position:absolute;top:2px;left:calc(50% + 7px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:var(--card);font:600 12px/18px "IBM Plex Sans",system-ui,sans-serif;text-align:center}
+#badge,.cnt{position:absolute;top:2px;left:calc(50% + 7px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:var(--card);font:600 12px/18px "IBM Plex Sans",system-ui,sans-serif;text-align:center}
 nav a[aria-current]{color:var(--link);font-weight:600}
 #plus{width:50px;height:50px;flex:none;border-radius:var(--r);background:var(--acc);color:#fff;display:grid;place-items:center;padding:0}#plus:hover{background:var(--acch)}#plus svg{width:26px;height:26px;stroke-width:2}#plus span{display:none}
 dialog{border:0;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px));background:var(--card);color:var(--ink);width:100%;max-width:520px;margin:auto auto 0;border-radius:14px 14px 0 0;max-height:94dvh;overflow:auto}
@@ -108,7 +108,7 @@ form input,form select{width:100%;min-height:48px;border:1px solid light-dark(#8
 #toast button{padding:0 14px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .todo{margin:8px -16px -8px}.todo button{width:100%;display:grid;grid-template-columns:8px minmax(0,1fr) 18px;gap:12px;align-items:center;text-align:left;padding:10px 16px;border-radius:0;border-top:1px solid var(--line)}.todo button:hover{background:var(--bg)}.todo button:focus-visible{outline-offset:-2px}.todo svg{width:18px;height:18px;color:var(--soft)}.dot{width:8px;height:8px;border-radius:50%;background:light-dark(#c98a12,#e0ab48)}.dot.bad{background:var(--red)}
 .duo{display:grid;gap:12px}.osum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}.osum .card{padding:12px}.osum small{font-size:13px}
-.tools{display:grid;gap:12px;margin-bottom:12px}.tools .find{margin:0}#oTabs button{padding:0 4px;white-space:nowrap}#oWhy{margin:0 0 12px}
+.tools{display:grid;gap:12px;margin-bottom:12px}.tools .find{margin:0}#oTabs{margin-top:18px}.cnt{top:-15px;left:auto;right:3px;min-width:22px;height:22px;border-radius:11px;line-height:22px;font-size:13px;box-shadow:0 0 0 2px var(--bg)}.cnt.ok{background:var(--up)}.cnt.off{background:var(--soft)}#oTabs button{position:relative;padding:0 4px;white-space:nowrap}#oWhy{margin:0 0 12px}
 .ord{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:14px 16px;align-items:start}.ord+.ord{border-top:1px solid var(--line)}.ord>strong{font-weight:600;white-space:nowrap}.ord .off{color:var(--soft);text-decoration:line-through}.om{text-align:left;padding:0;min-height:0}.om:is(button):hover b{text-decoration:underline;text-underline-offset:3px}.om small{overflow-wrap:anywhere}
 .tags{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.tag{font-style:normal;font-size:13px;padding:2px 8px;border-radius:5px;background:var(--wash);color:var(--ink)}.tag.bad{background:var(--redbg);color:var(--red)}.tag.ok{background:var(--upbg);color:var(--up)}.tag.warn{background:light-dark(#fff3d1,#3b3118);color:light-dark(#6e4d00,#f0cd7a)}
 .oa{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}.oa button{flex:1 1 auto;padding:0 12px;white-space:nowrap}.sell.red,#void{color:var(--red)}.sell.main{background:var(--acc);border-color:var(--acc);color:#fff}.sell.main:hover{background:var(--acch)}
@@ -163,7 +163,7 @@ form input,form select{width:100%;min-height:48px;border:1px solid light-dark(#8
 <div class="row sp"><h2>Últimos movimentos</h2></div><div class="moves" id="recent"></div>
 <div class="row sp"><button class="ghost" id="inst" hidden>Instalar no computador</button><button class="ghost" id="lock" hidden>Bloquear</button><button class="ghost" id="exit" hidden>Sair neste aparelho</button><small id="ver"></small></div>
 </section>
-<section id="v-encomendas" hidden><div class="osum" id="oSum"></div><div class="seg tabs" id="oTabs" role="group" aria-label="Ver"><button data-otab="abertas">Por entregar</button><button data-otab="entregues">Entregues</button><button data-otab="canceladas">Canceladas</button></div>
+<section id="v-encomendas" hidden><div class="osum" id="oSum"></div><div class="seg tabs" id="oTabs" role="group" aria-label="Ver"><button data-otab="abertas">Por entregar<em class="cnt" id="n-abertas" hidden></em></button><button data-otab="entregues">Entregues<em class="cnt ok" id="n-entregues" hidden></em></button><button data-otab="canceladas">Canceladas<em class="cnt off" id="n-canceladas" hidden></em></button></div>
 <div class="tools"><input class="find" id="oq" type="search" placeholder="Procurar cliente ou produto" aria-label="Procurar cliente ou produto"><button class="go" data-new="encomenda">Nova encomenda</button></div><p id="oWhy" class="foot" hidden></p><div class="moves" id="oList"></div></section>
 <section id="v-produtos" hidden><input class="find" id="qp" type="search" placeholder="Procurar produto" aria-label="Procurar produto"><div id="prods"></div>
 <p class="foot">Toca num produto para mudar o nome, o preço de venda ou a foto. O custo é a média do que pagaste pelo stock disponível. A barra mostra que parte do preço de venda é custo (cinzento) e que parte é lucro (verde). O vermelho é o que ficou por recuperar quando vendes abaixo do custo.</p></section>
@@ -197,6 +197,6 @@ form input,form select{width:100%;min-height:48px;border:1px solid light-dark(#8
 <p id="xSum" role="status"></p><p id="xErr" role="alert" hidden></p><div class="row"><button type="button" id="xCancel">Voltar</button><button class="go danger" id="xSave" type="submit"></button></div></form></dialog>
 <dialog id="cdlg" role="alertdialog" aria-labelledby="cT" aria-describedby="cMsg"><h2 id="cT"></h2><p id="cMsg"></p><div class="ask2"><button type="button" class="go" id="cNo"></button><button type="button" id="cYes"></button></div></dialog>
 <div id="toast" role="status" hidden><span id="tMsg"></span><button id="tBtn">Anular</button></div>
-<script charset="utf-8" src="calc.js?v=15"></script>
-<script charset="utf-8" src="store.js?v=15"></script>
-<script charset="utf-8" src="app.js?v=15"></script></body></html>
+<script charset="utf-8" src="calc.js?v=16"></script>
+<script charset="utf-8" src="store.js?v=16"></script>
+<script charset="utf-8" src="app.js?v=16"></script></body></html>
