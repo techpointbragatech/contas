@@ -7,7 +7,7 @@ const TXT={compra:['Nova compra','Editar compra','Compra'],venda:['Nova venda','
 const MANY={compra:['compra','compras','Registar compra'],venda:['venda','vendas','Registar venda'],despesa:['despesa','despesas','Registar despesa']};
 const FIELDS=['product','qty','mode','value','date','sale'];
 const host=window.claude?.use?window.claude:window.Loja;
-let kind='compra',caixa=null;
+let kind='compra',caixa=null,gPick=null,gOver=null;
 let metas=new Map(),prod=null,shot=null,auto='',autoSale='';
 let regs=[],ready=false,col=null,downloads=null,period=today().slice(0,7),edit=null,dateTouched=false,undo=null,tTimer,busy=false;
 
@@ -56,7 +56,7 @@ function render(){
   $('sSold').textContent=s.sold?`Custou-te ${eur(s.cogs)}`:'Ainda sem vendas';
   $('sProfit').textContent=s.sold?`${num(Math.round(s.profit/s.sold*1000)/10)}% do que vendeste`:s.spent?'Ainda sem vendas neste período':'Sem movimentos neste período';
   $('fStock').textContent=eur(s.stockValue);
-  cashCard();
+  cashCard();graph();
   const bad=Calc.missing(regs);
   if(bad.total)note(`Há vendas sem stock suficiente: ${[...new Set(bad.list.map(x=>x.product))].join(', ')}. O lucro está acima do real até registares a compra em falta.`);else if(!stale)note('');
   chart();
@@ -74,6 +74,24 @@ function render(){
   $('list').innerHTML=moves(l)||`<p class="empty">${q?'Nada encontrado.':`Sem ${many} neste período.`}</p>`;
   $('recent').innerHTML=moves(all.slice(0,5))||(regs.length?'<p class="empty">Sem movimentos neste período.</p>':'<div class="empty"><p>Começa pela primeira compra: o produto, quantos compraste e quanto pagaste.</p><button class="go" data-new="compra">Registar compra</button></div>');
   $('names').innerHTML=[...new Map(regs.filter(r=>r.type!=='despesa').map(r=>[Calc.key(r.product),r.product]).reverse())].map(([,n])=>`<option value="${esc(n)}">`).join('');
+}
+// Gráfico de vendas, gastos e lucro. Tocar numa coluna mostra os valores dessa semana ou mês na legenda.
+const SER=[['sold','Vendas'],['spent','Gastos'],['profit','Lucro']];
+function graph(){
+  const g=Calc.series(regs,period),y=period.length===4,mon=n=>new Date(2026,n-1,1).toLocaleDateString('pt-PT',{month:'short'}).replace('.','');
+  $('graph').hidden=!regs.length;if(!regs.length)return;
+  const names=g.map(w=>y?mon(w.from):w.from+'–'+w.to),full=g.map((w,i)=>y?`${names[i]} ${period}`:`${w.from} a ${w.to} de ${label().split(' ')[0].toLowerCase()}`);
+  if(gPick&&gPick.p!==period)gPick=null;
+  const all=g.flatMap(w=>SER.map(([k])=>w[k])),top=Math.max(0,...all),low=Math.min(0,...all),raw=((top-low)||100)/4,mag=10**Math.floor(Math.log10(raw)),step=Math.max(1,[1,2,2.5,5,10].find(m=>m*mag>=raw)*mag);
+  const hi=Math.ceil(top/step)*step||step,lo=Math.floor(low/step)*step,span=hi-lo,pos=v=>(hi-v)/span*100,ticks=[];for(let v=lo;v<=hi+step/2;v+=step)ticks.push(Math.round(v));
+  const short=c=>{const e=c/100;return (Math.abs(e)>=10000?(e/1000).toLocaleString('pt-PT',{maximumFractionDigits:1})+' mil':e.toLocaleString('pt-PT',{maximumFractionDigits:2}))+' €'};
+  $('gPlot').innerHTML=`<div class="gy" aria-hidden="true">${ticks.map(v=>`<span style="top:${pos(v)}%">${short(v)}</span>`).join('')}</div><div class="gx"><div class="grid">${ticks.map(v=>`<u class="${v?'':'zero'}" style="top:${pos(v)}%"></u>`).join('')}</div>${g.map((w,i)=>`<button type="button" data-g="${i}" aria-pressed="false" aria-label="${esc(full[i])}: ${SER.map(([k,n])=>n.toLowerCase()+' '+eur(w[k])).map(esc).join(', ')}"><span>${SER.map(([k])=>`<i class="s-${k}${w[k]<0?' dn':''}" style="top:${pos(Math.max(w[k],0))}%;height:${Math.abs(w[k])/span*100}%"></i>`).join('')}</span><small>${y?esc(names[i][0])+'<em>'+esc(names[i].slice(1))+'</em>':esc(names[i])}</small></button>`).join('')}</div>`;
+  $('gTable').innerHTML=`<tr><th scope="col">${y?'Mês':'Dias'}</th>${SER.map(([,n])=>`<th scope="col">${n}</th>`).join('')}</tr>`+g.map((w,i)=>`<tr><th scope="row">${esc(names[i])}</th>${SER.map(([k])=>`<td>${eur(w[k])}</td>`).join('')}</tr>`).join('');
+  const total=Calc.summary(regs,period);
+  graph.show=()=>{const i=gOver??gPick?.i??null,v=i===null?total:g[i];$('gWhen').textContent=i===null?label():full[i];
+    $('gLeg').innerHTML=SER.map(([k,n])=>`<div><small><i class="s-${k}" aria-hidden="true"></i>${n}</small><b>${eur(v[k])}</b></div>`).join('');
+    document.querySelectorAll('[data-g]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.g===i))};
+  gOver=null;graph.show();
 }
 // Diz se a loja está com lucro ou prejuízo desde o início e quanto dinheiro há para investir.
 function cashCard(){
@@ -221,6 +239,7 @@ function tryRestore(){if(!pending||!ready)return;const p=pending,r=regs.find(r=>
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
   if(b.id==='plus')$('kdlg').showModal();
   else if(d.new){$('kdlg').close();openForm(d.new)}
+  else if(d.g){const i=+d.g;gOver=null;gPick=gPick?.i===i?null:{p:period,i};graph.show()}
   else if(d.kind){kind=d.kind;$('q').value='';render()}
   else if(d.edit){const r=regs.find(r=>r.id===d.edit);if(r)openForm(r.type,r)}
   else if(d.sell){const p=Calc.summary(regs,'9999').products.find(p=>p.key===d.sell);if(p)openForm('venda',null,{product:p.name,qty:'1',mode:'un',value:'',date:today()})}
@@ -235,6 +254,7 @@ $('cYes').onclick=()=>reply(true);$('cNo').onclick=()=>reply(false);$('cdlg').on
 addEventListener('keydown',e=>{if(e.key!=='Escape'||e.isComposing)return;const g=$('cdlg').open?null:[$('dlg'),$('pdlg'),$('mdlg')].find(x=>x.open);if($('cdlg').open){e.preventDefault();reply(false)}else if(g){e.preventDefault();leave(g)}},true);
 addEventListener('beforeunload',e=>{if(($('dlg').open||$('pdlg').open||$('mdlg').open)&&!document.body.dataset.leave)e.preventDefault()});
 for(const g of [$('dlg'),$('pdlg'),$('kdlg'),$('cdlg'),$('mdlg')])g.onclick=e=>{if(e.target===g&&!busy){const r=g.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right){if(g!==$('kdlg')&&g!==$('cdlg'))leave(g);else g.close()}}};
+$('gPlot').onpointerover=e=>{if(e.pointerType!=='mouse')return;const b=e.target.closest('[data-g]');gOver=b?+b.dataset.g:null;graph.show?.()};$('gPlot').onpointerleave=()=>{gOver=null;graph.show?.()};
 $('hEdit').onclick=openCash;$('mForm').onsubmit=saveCash;$('mCancel').onclick=()=>leave($('mdlg'));$('mVal').oninput=()=>$('mErr').hidden=true;
 for(const id of ['dlg','pdlg','mdlg'])$(id).oncancel=e=>{if(e.target!==$(id))return;e.preventDefault();leave($(id))};$('pCancel').onclick=()=>leave($('pdlg'));$('pForm').onsubmit=saveProduct;
 $('pPrice').oninput=()=>{pErr();pCalc()};$('pCam').onchange=$('pFile').onchange=pick;$('pDel').onclick=()=>{shot=null;preview(null)};

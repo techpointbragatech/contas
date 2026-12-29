@@ -66,6 +66,19 @@ const Calc = (() => {
     return { profit: s.profit, sold: s.sold, spent: s.spent, stock: s.stockValue, cash: (start || 0) + s.sold - s.spent };
   }
 
+  // Vendas, gastos e lucro por semana (período '2026-12') ou por mês (período '2026').
+  function series(regs, period) {
+    const two = n => String(n).padStart(2, '0'), pick = ({ sold, spent, profit }) => ({ sold, spent, profit });
+    if (period.length === 4) return Array.from({ length: 12 }, (_, i) => ({ from: i + 1, to: i + 1, ...pick(summary(regs, period + '-' + two(i + 1))) }));
+    const last = new Date(+period.slice(0, 4), +period.slice(5), 0).getDate(), out = [];
+    for (let a = 1; a <= last; a += 7) {
+      const w = { from: a, to: Math.min(a + 6, last), sold: 0, spent: 0, profit: 0 };
+      for (let d = w.from; d <= w.to; d++) { const s = summary(regs, period + '-' + two(d)); w.sold += s.sold; w.spent += s.spent; w.profit += s.profit; }
+      out.push(w);
+    }
+    return out;
+  }
+
   function toCSV(regs) {
     const txt = s => { s = String(s ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
     const num = n => String(n).replace('.', ',');
@@ -73,6 +86,6 @@ const Calc = (() => {
       r.type === 'despesa' ? '' : num((r.total / 100 / r.qty).toFixed(2)), num((r.total / 100).toFixed(2))].join(';'));
     return '\ufeff' + ['Data;Tipo;Produto ou despesa;Quantidade;Valor por unidade;Total', ...rows].join('\r\n') + '\r\n';
   }
-  return { key, parseNum, order, summary, missing, forecast, health, toCSV };
+  return { key, parseNum, order, summary, missing, forecast, health, series, toCSV };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;

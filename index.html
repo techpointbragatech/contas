@@ -90,6 +90,14 @@ dialog::before{content:"";display:block;width:40px;height:5px;border-radius:3px;
 .cash{margin-top:12px;display:grid;gap:12px}.cash2{display:grid;grid-template-columns:1fr 1fr;gap:16px}#hTone.pos,#hTone.neg{font-weight:700}#hTone.pos{color:var(--up)}#hTone.neg{color:var(--red)}
 .cash summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:3px}#hSum{display:grid;gap:6px;margin-bottom:10px}#hSum span{display:flex;justify-content:space-between;gap:12px}
 #mT{font-size:24px;font-weight:800}#mErr{margin:0;color:var(--red);font-weight:600}#mSave{flex:1}#mCancel{background:var(--bg);padding:0 18px;min-height:50px}
+#graph{margin-top:12px;--s1:light-dark(#0a8a5f,#3fae86);--s2:light-dark(#d4473a,#d14b3f);--s3:light-dark(#2f6fd0,#5b8fe0)}.s-sold{background:var(--s1)}.s-spent{background:var(--s2)}.s-profit{background:var(--s3)}
+#gLeg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 18px}#gLeg small{display:flex;align-items:center;gap:6px}#gLeg small i{width:10px;height:10px;border-radius:3px;flex:none}#gLeg b{font-size:17px}
+#gPlot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;height:210px}.gy{position:relative;width:52px;margin-bottom:28px}.gy span{position:absolute;right:0;transform:translateY(-50%);font-size:12px;color:var(--soft);white-space:nowrap}
+.gx{position:relative;display:flex}.grid{position:absolute;inset:0 0 28px}.grid u{position:absolute;left:0;right:0;height:1px;background:var(--line)}.grid .zero{background:var(--soft)}
+.gx button{position:relative;flex:1;padding:0;min-height:0;border-radius:8px;display:flex;flex-direction:column;transform:none}.gx button[aria-pressed=true]{background:light-dark(#0b1f170d,#ffffff12)}.gx button span{position:relative;flex:1;width:100%;display:block}.gx button small{height:28px;line-height:28px;font-size:12px;white-space:nowrap}
+.gx i{position:absolute;width:min(22%,16px);border-radius:4px 4px 0 0}.gx i.dn{border-radius:0 0 4px 4px}.gx i:nth-child(1){right:calc(50% + min(11%,8px) + 2px)}.gx i:nth-child(2){left:calc(50% - min(11%,8px))}.gx i:nth-child(3){left:calc(50% + min(11%,8px) + 2px)}
+.gx em{font-style:normal}@media(max-width:699px){.gx em{display:none}}
+#graph summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:3px;margin-top:8px}#gTable{width:100%;border-collapse:collapse;font-size:14px}#gTable th,#gTable td{padding:8px 2px;text-align:right;border-top:1px solid var(--line);font-weight:500}#gTable th:first-child{text-align:left;color:var(--soft)}
 #cT{font-size:24px;font-weight:800}#cMsg{margin:8px 0 18px;color:var(--soft)}.ask2{display:grid;gap:8px}#cYes{background:light-dark(#fde0dc,#48231f);color:var(--red);min-height:50px}
 #dT{font-size:24px;font-weight:800}
 form{display:grid;gap:14px;margin-top:14px}label{display:grid;gap:5px;font-weight:600;font-size:15px}
@@ -133,6 +141,8 @@ form input,form select{width:100%;min-height:52px;border:1px solid var(--line);b
 <div class="hero" id="hero"><div><small id="hName">Lucro</small><div id="fProfit">–</div><p id="sProfit">A carregar…</p></div><div id="bars" role="group" aria-label="Lucro por mês"></div></div>
 <div class="card cash" id="cash" hidden><h2>Como está a loja</h2><div class="cash2"><div><small id="hTone"></small><strong id="hProfit"></strong><small>Desde o início</small></div><div><small>Podes investir até</small><strong id="hInv"></strong><small id="hWhy"></small></div></div>
 <details><summary>Ver a conta</summary><div id="hSum"></div><small>Não conta com impostos nem com o dinheiro que tiras para ti. Se o registares como despesa, já entra na conta.</small></details><button class="sell" id="hEdit" hidden></button></div>
+<div class="card" id="graph" hidden><h2>Vendas, gastos e lucro</h2><small id="gWhen" aria-live="polite"></small><div id="gLeg"></div><div id="gPlot"></div>
+<details><summary>Ver em tabela</summary><table id="gTable"></table></details></div>
 <div class="kinds" id="reg" role="group" aria-label="Registar"></div>
 <div class="trio"><div class="card"><small>Gastei</small><strong id="fSpent">–</strong><small id="sSpent"></small></div><div class="card"><small>Vendi</small><strong id="fSold">–</strong><small id="sSold"></small></div><div class="card wide"><div><small>Stock por vender</small><strong id="fStock">–</strong></div><small>Ao preço de custo</small></div></div>
 <div class="row sp"><h2>Últimos movimentos</h2></div><div class="moves" id="recent"></div>
@@ -160,6 +170,6 @@ form input,form select{width:100%;min-height:52px;border:1px solid var(--line);b
 <dialog id="mdlg" aria-labelledby="mT"><h2 id="mT">Dinheiro do início</h2><form id="mForm" novalidate><p style="margin:0">Quanto dinheiro tinhas para a loja antes da primeira compra que registaste? Serve para calcular quanto podes investir.</p><label>Valor (€)<input id="mVal" inputmode="decimal" autocomplete="off" placeholder="Ex.: 200,00"></label><p id="mErr" role="alert" hidden></p><div class="row"><button type="button" id="mCancel">Cancelar</button><button class="go" id="mSave" type="submit">Guardar</button></div></form></dialog>
 <dialog id="cdlg" role="alertdialog" aria-labelledby="cT" aria-describedby="cMsg"><h2 id="cT"></h2><p id="cMsg"></p><div class="ask2"><button type="button" class="go" id="cNo"></button><button type="button" id="cYes"></button></div></dialog>
 <div id="toast" role="status" hidden><span id="tMsg"></span><button id="tBtn">Anular</button></div>
-<script charset="utf-8" src="calc.js?v=10"></script>
-<script charset="utf-8" src="store.js?v=10"></script>
-<script charset="utf-8" src="app.js?v=10"></script></body></html>
+<script charset="utf-8" src="calc.js?v=11"></script>
+<script charset="utf-8" src="store.js?v=11"></script>
+<script charset="utf-8" src="app.js?v=11"></script></body></html>
