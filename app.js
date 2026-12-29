@@ -105,10 +105,10 @@ function orderList(op){
   $('oWhy').hidden=otab!=='canceladas'||gone.length<2;if(top)$('oWhy').textContent=`Motivo mais comum: ${top[0].toLowerCase()} (${top[1]} de ${gone.length}).`;
   const tag=(c,x)=>`<em class="tag ${c}">${esc(x)}</em>`,act=(d,id,x,c='')=>`<button type="button" class="sell ${c}" data-act="${d}" data-id="${esc(id)}">${x}</button>`;
   $('oList').innerHTML=l.map(r=>{
-    const tags=otab==='abertas'?[r.due?tag(r.late?'bad':r.due===today()?'warn':'',r.late?'Atrasada, era '+short(r.due):r.due===today()?'Entregar hoje':'Entregar até '+short(r.due)):'',r.paid?tag('ok','Já pagou'):tag('','Por pagar'),r.lack?tag('bad',`Faltam ${num(r.lack)} em stock`):'']
+    const tags=otab==='abertas'?[r.due?tag(r.late?'bad':r.due===today()?'warn':'',r.late?'Atrasada, era '+short(r.due):r.due===today()?'Entregar hoje':'Entregar até '+short(r.due)):'',r.paid?tag('ok','Já pagou'):r.paid===false?tag('','Por pagar'):'',r.lack?tag('bad',`Faltam ${num(r.lack)} em stock`):'']
       :otab==='entregues'?[tag('','Vendida a '+short(r.date))]:[tag('bad',r.reason),tag('',(r.was==='venda'?'Venda cancelada a ':'Cancelada a ')+short(r.cancelled)),r.refund==='falta'?tag('warn','Falta devolver o dinheiro'):r.refund==='feito'?tag('ok','Dinheiro devolvido'):'',regs.some(x=>x.type==='perda'&&x.ref===r.id)?tag('bad','Produto perdido'):''];
     const inner=`<b>${esc(r.client||r.product)}</b><small>${r.client?esc(r.product)+', ':''}${num(r.qty)} × ${eur(r.total/r.qty)}</small>${r.contact?`<small>${esc(r.contact)}</small>`:''}${r.note||r.why?`<small>${esc([r.note,r.why].filter(Boolean).join('. '))}</small>`:''}`;
-    return `<div class="ord">${otab==='canceladas'?`<div class="om">${inner}</div>`:`<button type="button" class="om" data-edit="${esc(r.id)}" aria-label="Editar: ${esc(r.client||r.product)}">${inner}</button>`}<strong${otab==='canceladas'?' class="off"':''}>${eur(r.total)}</strong><div class="tags">${tags.join('')}</div>${can?`<div class="oa">${otab==='abertas'?act('void',r.id,'Cancelar','red')+act('done',r.id,'Entregue','main'):otab==='entregues'?act('void',r.id,'Cancelar venda','red'):act('wipe',r.id,'Apagar','red')+act('reopen',r.id,'Repor')+(r.refund==='falta'?act('refund',r.id,'Já devolvi','main'):'')}</div>`:''}</div>`}).join('')
+    return `<div class="ord">${otab==='canceladas'?`<div class="om">${inner}</div>`:`<button type="button" class="om" data-edit="${esc(r.id)}" aria-label="Editar: ${esc(r.client||r.product)}">${inner}</button>`}<strong${otab==='canceladas'?' class="off"':''}>${eur(r.total)}</strong><div class="tags">${tags.join('')}</div>${can?`<div class="oa">${otab==='abertas'?act('void',r.id,'Cancelar','red')+act('done',r.id,'Entregue','main'):otab==='entregues'?act('void',r.id,'Cancelar venda','red')+act('undo',r.id,'Não entregue'):act('wipe',r.id,'Apagar','red')+act('reopen',r.id,'Repor')+(r.refund==='falta'?act('refund',r.id,'Já devolvi','main'):'')}</div>`:''}</div>`}).join('')
     ||`<div class="empty"><p>${q?'Nada encontrado.':otab==='abertas'?'Não tens encomendas por entregar.':otab==='entregues'?'Sem vendas neste período.':'Sem cancelamentos neste período.'}</p>${!q&&otab==='abertas'?'<button class="go" data-new="encomenda">Registar encomenda</button>':''}</div>`;
 }
 // Faz uma alteração a vários registos de uma vez, com verificação de stock e possibilidade de anular.
@@ -127,6 +127,7 @@ async function act(what,id){
   if(what==='void')return openVoid(r);
   const [title,text,yes,edit,msg,done]={
     done:['Marcar como entregue?',name+' Fica registada como venda com a data de hoje.','Sim, foi entregue',m=>Calc.deliver(m,id,today(),Date.now()),'Entregar encomenda','Encomenda entregue'],
+    undo:['Ainda não foi entregue?',name+' Volta para “Por entregar” e só conta nas vendas quando a marcares como entregue.','Passar para Por entregar',m=>Calc.undeliver(m,id),'Passar para por entregar','Voltou para Por entregar'],
     reopen:[r.was==='venda'?'Repor esta venda?':'Repor esta encomenda?',name+(r.was==='venda'?' Volta a contar nas vendas e sai do stock.':' Volta às encomendas por entregar.')+' Os custos registados com o cancelamento são apagados.','Repor',m=>Calc.reopen(m,id),'Repor registo cancelado',r.was==='venda'?'Venda reposta':'Encomenda reposta'],
     refund:['Já devolveste o dinheiro?',name,'Sim, já devolvi',m=>{const x=m.get(id);if(x)m.set(id,{...x,refund:'feito'})},'Dinheiro devolvido','Devolução registada'],
     wipe:['Apagar este cancelamento?',name+' Desaparece do histórico, com os custos e as perdas ligados a ele.','Apagar',m=>Calc.wipe(m,id),'Apagar cancelamento','Cancelamento apagado']}[what];
@@ -208,7 +209,7 @@ function shift(d){if(period.length===4)period=String(+period+d);else{const [y,m]
 
 function openForm(type,r,fields){
   edit={type,id:r?.id||null};dateTouched=!!r;$('del').hidden=!r;$('void').hidden=!r||!host?.change||!['venda','encomenda'].includes(type);$('void').textContent=type==='venda'?'Cancelar venda':'Cancelar encomenda';
-  const o=type==='encomenda';$('clientRow').hidden=!o&&type!=='venda';$('clientL').textContent=o?'Cliente':'Cliente, opcional';for(const i of ['orderRow','noteRow','paidRow'])$(i).hidden=!o;$('paid').checked=!!(fields?fields.paid:r?.paid);
+  const o=type==='encomenda';$('clientRow').hidden=!o&&type!=='venda';$('clientL').textContent=o?'Cliente':'Cliente, opcional';for(const i of ['orderRow','noteRow','paidRow'])$(i).hidden=!o;$('paid').checked=!!(fields?fields.paid:r?.paid);$('sentRow').hidden=!(type==='venda'&&!r&&host?.change);$('sent').checked=false;
   $('dT').textContent=TXT[type][r?1:0];const d=type==='despesa';
   $('qtyRow').hidden=d;$('saleRow').hidden=type!=='compra'||!host?.change;$('lProd').textContent=d?'Descrição':'Produto';$('product').placeholder=d?'Ex.: renda, portes, sacos':'';
   if(d)$('product').removeAttribute('list');else $('product').setAttribute('list','names');
@@ -230,7 +231,9 @@ function suggest(){
 const saleOf=()=>{const t=$('sale').value.trim();return edit.type==='compra'&&t?Math.round(Calc.parseNum(t)*100):null};
 // Dados do produto (preço, foto) dentro de uma alteração já aberta.
 function setMeta(m,name,patch){const k=Calc.key(name),n=[...m.values()].find(r=>r.type==='produto'&&Calc.key(r.product)===k)||{id:'p-'+crypto.randomUUID(),type:'produto',product:name};m.set(n.id,{...n,...patch})}
+const notSent=()=>!$('sentRow').hidden&&!$('sent').checked;
 function live(){
+  if(edit.type==='venda')$('paidRow').hidden=!notSent();
   const {qty,total}=read(),d=edit.type==='despesa',ok=!d&&qty>0&&total>=0;$('sum').hidden=!ok;if(!ok)return;
   let gain=0,m=`Total: ${eur(total)} (${eur(total/qty)} por unidade)`;
   if(edit.type==='compra'){const s=saleOf();if(s!==null&&Number.isFinite(s)){const l=s-total/qty;gain=l;m+=`. A vender a ${eur(s)}, ${l<0?'perdes':'ganhas'} ${eur(Math.abs(l))} por unidade${s>0?` (margem ${num(Math.round(l/s*1000)/10)}%)`:''}`}}
@@ -255,15 +258,15 @@ async function submit(ev){
   const sale=saleOf();if(Number.isNaN(sale))return fail('Escreve um preço de venda válido, por exemplo 12,50.','sale');
   if(!dateTouched)$('date').value=today();
   const date=$('date').value;if(!/^\d{4}-\d\d-\d\d$/.test(date))return fail('Escolhe a data.','date');
-  const order=type==='encomenda',client=$('client').value.trim().replace(/\s+/g,' '),due=$('due').value;if(order&&!client)return fail('Escreve o nome do cliente.','client');
+  const order=type==='encomenda'||notSent(),client=$('client').value.trim().replace(/\s+/g,' '),due=$('due').value;if(type==='encomenda'&&!id&&!client)return fail('Escreve o nome do cliente.','client');
   const old=find(id),ref=id?col.doc(id):col.doc();
   const {id:_,...was}=old||{},body={...was,type,product,qty,total,date,created:old?.created||Date.now()};
-  if(order)Object.assign(body,{state:'aberta',client,contact:$('contact').value.trim(),due,note:$('memo').value.trim(),paid:$('paid').checked});else if(type==='venda'){if(client)body.client=client;else delete body.client}
+  if(order)Object.assign(body,{type:'encomenda',state:'aberta',client,contact:$('contact').value.trim(),due,note:$('memo').value.trim(),paid:$('paid').checked});else if(type==='venda'){if(client)body.client=client;else delete body.client}
   const s=order?null:shortBy([...regs.filter(r=>r.id!==ref.id),{...body,id:ref.id}]);
   if(s)return fail(`Stock insuficiente de “${s.product}” (em falta: ${num(s.qty)}) em ${s.date.split('-').reverse().join('/')}. Regista primeiro a compra ou corrige a quantidade.`);
   busy=true;$('save').disabled=true;
   const pk=Calc.key(product),price=type==='compra'?sale:(type==='venda'||order)&&!id&&priceOf(pk)===null?Math.round(total/qty):null;
-  try{if(host?.change&&price!==null&&price!==priceOf(pk))await host.change(m=>{m.set(ref.id,{...body,id:ref.id});setMeta(m,product,{price})},'Guardar registo');else await ref.set(body);$('dlg').close();if(order){otab='abertas';if(location.hash!=='#encomendas')location.hash='encomendas'}else{kind=type;period=date.slice(0,period.length)}render();const k=Calc.key(product);if(type==='compra'&&!id&&host?.change&&(!metas.get(k)?.photo||priceOf(k)===null))toast('Compra guardada',()=>openProduct(k),priceOf(k)===null?'Pôr preço':'Pôr foto');else toast(TXT[type][2]+' guardada')}
+  try{if(host?.change&&price!==null&&price!==priceOf(pk))await host.change(m=>{m.set(ref.id,{...body,id:ref.id});setMeta(m,product,{price})},'Guardar registo');else await ref.set(body);$('dlg').close();if(order){otab='abertas';if(location.hash!=='#encomendas')location.hash='encomendas'}else{kind=type;period=date.slice(0,period.length)}render();const k=Calc.key(product);if(type==='compra'&&!id&&host?.change&&(!metas.get(k)?.photo||priceOf(k)===null))toast('Compra guardada',()=>openProduct(k),priceOf(k)===null?'Pôr preço':'Pôr foto');else toast(order&&!id?'Guardada em Por entregar':TXT[type][2]+' guardada')}
   catch(e){fail(saveErr(e))}finally{busy=false;$('save').disabled=false}
 }
 async function del(id){

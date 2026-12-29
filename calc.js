@@ -89,6 +89,11 @@ const Calc = (() => {
     const r = m.get(id); if (!isOpen(r)) stop('Esta encomenda já mudou noutro aparelho.');
     const { state, ...x } = r; m.set(id, { ...x, type: 'venda', date, ordered: r.date, created: now });
   }
+  // Uma venda que afinal ainda não foi entregue volta às encomendas por entregar.
+  function undeliver(m, id) {
+    const r = m.get(id); if (r?.type !== 'venda') stop('Esta venda já mudou noutro aparelho.');
+    const { ordered, ...x } = r; m.set(id, { ...x, type: 'encomenda', state: 'aberta', date: ordered || r.date });
+  }
   // o: qty (null = tudo), reason, why, date, now, back (voltou ao stock), cost, refund (null, 'falta' ou 'feito'), ids (três ids novos).
   function cancel(m, id, o) {
     const r = m.get(id); if (!isOpen(r) && r?.type !== 'venda') stop('Este registo já mudou noutro aparelho.');
@@ -131,6 +136,6 @@ const Calc = (() => {
       r.type === 'despesa' ? '' : num((r.total / 100 / r.qty).toFixed(2)), num((r.total / 100).toFixed(2)), txt(r.client), r.type === 'encomenda' ? r.state === 'cancelada' ? txt('cancelada: ' + (r.reason || '')) : 'por entregar' : ''].join(';'));
     return '\ufeff' + ['Data;Tipo;Produto ou despesa;Quantidade;Valor por unidade;Total;Cliente;Estado', ...rows].join('\r\n') + '\r\n';
   }
-  return { key, parseNum, order, summary, missing, forecast, health, series, deliver, cancel, reopen, wipe, open, toCSV };
+  return { key, parseNum, order, summary, missing, forecast, health, series, deliver, undeliver, cancel, reopen, wipe, open, toCSV };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;
