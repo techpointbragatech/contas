@@ -51,7 +51,7 @@ function render(){
   if(!ready)return;
   document.body.classList.add('ready');
   const s=Calc.summary(regs,period);
-  money('fSpent',s.spent,tone(-s.spent));money('fSold',s.sold,tone(s.sold));money('fProfit',s.profit);$('hero').classList.toggle('loss',tone(s.profit)==='neg');$('hName').textContent=tone(s.profit)==='neg'?'Prejuízo':'Lucro';
+  money('fSpent',s.spent,tone(-s.spent));money('fSold',s.sold,tone(s.sold));money('fProfit',s.profit,tone(s.profit));$('hero').classList.toggle('loss',tone(s.profit)==='neg');$('hName').textContent=tone(s.profit)==='neg'?'Prejuízo':'Lucro';
   $('sSpent').textContent=`Compras ${eur(s.purchases)}, despesas ${eur(s.expenses)}`;
   $('sSold').textContent=s.sold?`Custou-te ${eur(s.cogs)}`:'Ainda sem vendas';
   $('sProfit').textContent=s.sold?`${num(Math.round(s.profit/s.sold*1000)/10)}% do que vendeste`:s.spent?'Ainda sem vendas neste período':'Sem movimentos neste período';
@@ -276,9 +276,8 @@ $('form').oninput=e=>{if(e.target.id==='date')dateTouched=true;if(e.target.id===
 $('tBtn').onclick=async()=>{$('toast').hidden=true;const u=undo;undo=null;if(u)try{await u()}catch(e){toast(saveErr(e))}};
 $('csv').onclick=async()=>{if(!regs.length)return toast('Ainda não há registos para exportar.');try{await downloads.save({filename:`contas-da-loja-${today()}.csv`,data:Calc.toCSV(regs)})}catch(e){if(e?.code!=='declined')toast('Não foi possível exportar o ficheiro.')}};
 
-function icon(){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#0a6b4b';x.beginPath();x.roundRect(12,12,232,232,52);x.fill();
-  x.fillStyle='#fff';x.fillRect(62,128,132,76);x.fillStyle='#0a6b4b';x.fillRect(138,150,36,54);x.fillStyle='#ffc83d';x.fillRect(80,150,42,32);
-  for(let i=0;i<5;i++){x.fillStyle=i%2?'#fff':'#ffc83d';const l=48+i*32;x.fillRect(l,64,32,58);x.beginPath();x.arc(l+16,122,16,0,Math.PI);x.fill()}return c.toDataURL('image/png')}
+function icon(){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#1b3557';x.fillRect(0,0,256,256);
+  x.fillStyle='#fff';x.fillRect(62,138,34,56);x.fillRect(111,104,34,90);x.fillRect(160,62,34,132);return c.toDataURL('image/png')}
 let stale=false,got=false;
 async function start(){
   await host?.ready?.();
