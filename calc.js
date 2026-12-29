@@ -17,16 +17,18 @@ const Calc = (() => {
     (a.type === 'compra' ? 0 : 1) - (b.type === 'compra' ? 0 : 1) || (a.created || 0) - (b.created || 0));
 
   // Percorre os registos até ao fim do período ('2026-12' ou '2026').
+  // Só compras, vendas, despesas e perdas mexem nas contas. Encomendas, fichas de produto e caixa ficam de fora.
+  const COUNT = { compra: 1, venda: 1, despesa: 1, perda: 1 };
   function summary(regs, period) {
     const items = new Map(), short = [];
-    let purchases = 0, expenses = 0, sold = 0, cogs = 0;
-    for (const r of order(regs)) {
+    let purchases = 0, expenses = 0, sold = 0, cogs = 0, lost = 0;
+    for (const r of order(regs.filter(r => COUNT[r.type]))) {
       const p = String(r.date).slice(0, period.length);
       if (p > period) break;
       const now = p === period, total = +r.total || 0;
       if (r.type === 'despesa') { if (now) expenses += total; continue; }
       const k = key(r.product);
-      if (!items.has(k)) items.set(k, { key: k, units: 0, value: 0, soldM: 0, revenue: 0, cost: 0, active: false });
+      if (!items.has(k)) items.set(k, { key: k, units: 0, value: 0, soldM: 0, revenue: 0, cost: 0, lost: 0, active: false });
       const i = items.get(k), q = mil(r.qty);
       i.name = i.name || String(r.product).trim();
       if (now) i.active = true;
@@ -35,15 +37,16 @@ const Calc = (() => {
       const c = used === i.units ? i.value : Math.round(i.value * used / i.units);
       if (q > used) short.push({ product: i.name, date: r.date, qty: (q - used) / 1000 });
       i.units -= used; i.value -= c;
+      if (r.type === 'perda') { if (now) { lost += c; i.lost += c; } continue; }
       if (now) { sold += total; cogs += c; i.soldM += q; i.revenue += total; i.cost += c; }
     }
     const products = [...items.values()].filter(i => i.active || i.units > 0).map(i => {
       const unitCost = i.soldM ? i.cost * 1000 / i.soldM : i.units ? i.value * 1000 / i.units : null;
       const unitSale = i.soldM ? i.revenue * 1000 / i.soldM : null;
       return { key: i.key, name: i.name, unitCost, unitSale, unitProfit: unitSale === null ? null : unitSale - unitCost,
-        soldQty: i.soldM / 1000, profit: i.revenue - i.cost, stock: i.units / 1000, stockValue: i.value };
+        soldQty: i.soldM / 1000, profit: i.revenue - i.cost - i.lost, stock: i.units / 1000, stockValue: i.value };
     }).sort((a, b) => b.profit - a.profit || a.name.localeCompare(b.name, 'pt'));
-    return { purchases, expenses, spent: purchases + expenses, sold, cogs, profit: sold - cogs - expenses,
+    return { purchases, expenses, spent: purchases + expenses, sold, cogs, lost, profit: sold - cogs - lost - expenses,
       stockValue: products.reduce((s, p) => s + p.stockValue, 0), products, short };
   }
 
@@ -79,13 +82,55 @@ const Calc = (() => {
     return out;
   }
 
+  // Encomendas e cancelamentos. Alteram um Map de registos (id -> registo), para se poderem gravar numa só alteração.
+  const stop = texto => { throw Object.assign(new Error(texto), { texto }); };
+  const isOpen = r => r?.type === 'encomenda' && r.state !== 'cancelada';
+  function deliver(m, id, date, now) {
+    const r = m.get(id); if (!isOpen(r)) stop('Esta encomenda já mudou noutro aparelho.');
+    const { state, ...x } = r; m.set(id, { ...x, type: 'venda', date, ordered: r.date, created: now });
+  }
+  // o: qty (null = tudo), reason, why, date, now, back (voltou ao stock), cost, refund (null, 'falta' ou 'feito'), ids (três ids novos).
+  function cancel(m, id, o) {
+    const r = m.get(id); if (!isOpen(r) && r?.type !== 'venda') stop('Este registo já mudou noutro aparelho.');
+    const all = mil(r.qty), q = o.qty === null ? all : mil(o.qty);
+    if (!(q > 0 && q <= all)) stop('A quantidade a cancelar não está certa.');
+    let cut = r;
+    if (q < all) {
+      const part = Math.round(r.total * q / all); cut = { ...r, id: o.ids[0], qty: q / 1000, total: part };
+      m.set(id, { ...r, qty: (all - q) / 1000, total: r.total - part });
+    }
+    const x = { ...cut, type: 'encomenda', state: 'cancelada', was: r.type, cancelled: o.date, reason: o.reason };
+    if (o.why) x.why = o.why; if (o.refund) x.refund = o.refund;
+    m.set(cut.id, x);
+    const date = o.date > r.date ? o.date : r.date;
+    if (r.type === 'venda' && !o.back) m.set(o.ids[1], { id: o.ids[1], type: 'perda', product: r.product, qty: q / 1000, total: 0, date, created: o.now, ref: cut.id });
+    if (o.cost > 0) m.set(o.ids[2], { id: o.ids[2], type: 'despesa', product: 'Cancelamento: ' + r.product, qty: 0, total: o.cost, date: o.date, created: o.now, ref: cut.id });
+  }
+  const unlink = (m, id) => { for (const r of [...m.values()]) if (r.ref === id) m.delete(r.id); };
+  function reopen(m, id) {
+    const r = m.get(id); if (r?.type !== 'encomenda' || r.state !== 'cancelada') stop('Esta encomenda já mudou noutro aparelho.');
+    const { state, was, cancelled, reason, why, refund, ...x } = r;
+    unlink(m, id); m.set(id, was === 'venda' ? { ...x, type: 'venda' } : { ...x, state: 'aberta', ...(refund === 'feito' && { paid: false }) });
+  }
+  function wipe(m, id) { unlink(m, id); m.delete(id); }
+  // Encomendas por entregar, da mais urgente para a menos. lack = unidades sem stock depois de servir as anteriores.
+  function open(regs, today) {
+    const left = new Map(summary(regs, '').products.map(p => [p.key, mil(p.stock)])), reserved = new Map();
+    const list = regs.filter(isOpen).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || a.date.localeCompare(b.date) || (a.created || 0) - (b.created || 0)).map(r => {
+      const k = key(r.product), q = mil(r.qty), have = Math.max(0, left.get(k) || 0);
+      left.set(k, have - q); reserved.set(k, (mil(reserved.get(k)) + q) / 1000);
+      return { ...r, late: !!r.due && r.due < today, lack: Math.max(0, q - have) / 1000 };
+    });
+    return { list, reserved, count: list.length, value: list.reduce((s, r) => s + r.total, 0) };
+  }
+
   function toCSV(regs) {
     const txt = s => { s = String(s ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
     const num = n => String(n).replace('.', ',');
     const rows = order(regs).map(r => [r.date, txt(r.type), txt(r.product), r.type === 'despesa' ? '' : num(r.qty),
-      r.type === 'despesa' ? '' : num((r.total / 100 / r.qty).toFixed(2)), num((r.total / 100).toFixed(2))].join(';'));
-    return '\ufeff' + ['Data;Tipo;Produto ou despesa;Quantidade;Valor por unidade;Total', ...rows].join('\r\n') + '\r\n';
+      r.type === 'despesa' ? '' : num((r.total / 100 / r.qty).toFixed(2)), num((r.total / 100).toFixed(2)), txt(r.client), r.type === 'encomenda' ? r.state === 'cancelada' ? txt('cancelada: ' + (r.reason || '')) : 'por entregar' : ''].join(';'));
+    return '\ufeff' + ['Data;Tipo;Produto ou despesa;Quantidade;Valor por unidade;Total;Cliente;Estado', ...rows].join('\r\n') + '\r\n';
   }
-  return { key, parseNum, order, summary, missing, forecast, health, series, toCSV };
+  return { key, parseNum, order, summary, missing, forecast, health, series, deliver, cancel, reopen, wipe, open, toCSV };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;
