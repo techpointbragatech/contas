@@ -147,7 +147,7 @@ const Calc = (() => {
     const txt = s => { s = String(s ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
     const num = n => String(n).replace('.', ',');
     const rows = order(regs).map(r => [r.date, txt(r.type), txt(r.product), r.type === 'despesa' ? '' : num(r.qty),
-      r.type === 'despesa' ? '' : num((r.total / 100 / r.qty).toFixed(2)), num((r.total / 100).toFixed(2)), txt(r.client), r.type === 'encomenda' ? r.state === 'cancelada' ? txt('cancelada: ' + (r.reason || '')) : 'por entregar' : r.type === 'perda' ? txt(r.reason || r.note || '') : ''].join(';'));
+      r.type === 'despesa' ? '' : num((r.total / 100 / r.qty).toFixed(2)), num((r.total / 100).toFixed(2)), txt(r.client), r.type === 'encomenda' ? r.state === 'cancelada' ? txt('cancelada: ' + (r.reason || '')) : 'por entregar' : r.type === 'perda' ? txt(r.reason || r.note || '') : r.type === 'compra' && r.note ? txt(r.note) : ''].join(';'));
     return '\ufeff' + ['Data;Tipo;Produto ou despesa;Quantidade;Valor por unidade;Total;Cliente;Estado', ...rows].join('\r\n') + '\r\n';
   }
   return { key, parseNum, order, summary, missing, forecast, health, series, deliver, undeliver, cancel, reopen, wipe, takeOut, putBack, open, unitCost, toCSV };

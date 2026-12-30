@@ -41,7 +41,7 @@ const gainTxt=r=>{const g=gainOf(r);return g===null?`<button type="button" class
 const whyOut=r=>r.reason||(r.ref?'Venda cancelada':r.note)||'Sem motivo';
 const moves=l=>{let last='';return l.map(r=>{const h=r.date!==last?`<h3>${esc(day(r.date))}</h3>`:'';last=r.date;
   if(r.type==='perda')return h+`<button class="mv" data-out="${esc(r.id)}"><i class="ic despesa" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON.perda}</svg></i><span><b>${esc(r.product)}</b><small>Saiu do stock, ${units(r.qty)}. ${esc(whyOut(r))}</small></span><strong class="neg">−${eur(costs.get(r.id)||0)}</strong></button>`;
-  return h+`<button class="mv" data-edit="${esc(r.id)}"><i class="ic ${r.type}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[r.type]}</svg></i><span><b>${esc(r.product)}</b><small>${TXT[r.type][2]}${r.type==='despesa'?'':`, ${num(r.qty)} × ${eur(r.total/r.qty)}`}${r.client?', '+esc(r.client):''}</small></span><strong class="${r.type==='venda'?'pos':'neg'}">${r.type==='venda'?'+':'−'}${eur(r.total)}${r.type==='venda'&&gainOf(r)!==null?gainTxt(r):''}</strong></button>`}).join('')};
+  return h+`<button class="mv" data-edit="${esc(r.id)}"><i class="ic ${r.type}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[r.type]}</svg></i><span><b>${esc(r.product)}</b><small>${TXT[r.type][2]}${r.type==='despesa'?'':`, ${num(r.qty)} × ${eur(r.total/r.qty)}`}${r.client?', '+esc(r.client):''}${r.type==='compra'&&r.note?'. '+esc(r.note):''}</small></span><strong class="${r.type==='venda'?'pos':'neg'}">${r.type==='venda'?'+':'−'}${eur(r.total)}${r.type==='venda'&&gainOf(r)!==null?gainTxt(r):''}</strong></button>`}).join('')};
 
 function chart(){
   const y=+period.slice(0,4),list=[];
@@ -76,7 +76,7 @@ function render(){
     <dl><div><dt>Custo/un.</dt><dd>${p.unitCost===null?'–':eur(p.unitCost)}</dd></div><div><dt>${fc?'Preço de venda':'Venda/un.'}</dt><dd>${p.unitSale===null?'–':eur(p.unitSale)}</dd></div><div><dt>Lucro/un.</dt><dd class="${p.unitProfit===null?'':tone(p.unitProfit)}">${p.unitProfit===null?'–':eur(p.unitProfit)}</dd></div><div><dt>Lucro total</dt><dd class="${p.soldQty?tone(p.profit):''}">${p.soldQty?eur(p.profit):'–'}</dd></div></dl>${host?.change&&pv===null?`<button class="sell ask" data-prod="${esc(p.key)}" data-ask="1">Pôr preço de venda</button>`:''}${host?.change&&p.stock>0?`<button class="sell ask" data-take="${esc(p.key)}" aria-label="Tirar ${esc(p.name)} do stock">Tirar do stock</button>`:''}</article>`}).join('')
     ||`<p class="empty">${qp?'Nenhum produto com esse nome.':'Os produtos aparecem aqui quando registares a primeira compra.'}</p>`;
   fill();
-  const all=Calc.order(regs).filter(r=>r.date.startsWith(period)).reverse(),own=all.filter(r=>r.type===kind),l=own.filter(r=>!q||Calc.key(r.product+' '+(r.client||'')+' '+(r.type==='perda'?whyOut(r):'')).includes(q)),[one,many,add]=MANY[kind];
+  const all=Calc.order(regs).filter(r=>r.date.startsWith(period)).reverse(),own=all.filter(r=>r.type===kind),l=own.filter(r=>!q||Calc.key(r.product+' '+(r.client||'')+' '+(r.type==='perda'?whyOut(r):r.type==='compra'?r.note||'':'')).includes(q)),[one,many,add]=MANY[kind];
   document.querySelectorAll('[data-kind]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.kind===kind));
   $('kSum').innerHTML=`<div><small>${own.length} ${own.length===1?one:many}</small><strong class="${own.length?kind==='venda'?'pos':'neg':''}">${eur(own.reduce((s,r)=>s+(kind==='perda'?costs.get(r.id)||0:r.total),0))}</strong></div><button class="go" ${kind==='perda'?'data-goto="produtos"':`data-new="${kind}"`}>${add}</button>`;
   $('list').innerHTML=moves(l)||`<p class="empty">${q?'Nada encontrado.':kind==='perda'?'Nada saiu do stock sem venda neste período.':`Sem ${many} neste período.`}</p>`;
@@ -110,7 +110,10 @@ function orderList(op){
   const buys=regs.filter(r=>r.type==='compra'&&r.date.startsWith(period)),gain=l=>{const g=l.map(gainOf);return g.includes(null)?null:g.reduce((a,b)=>a+b,0)};
   const line=(n,l,g,all=false)=>`<tr${all?' class="tot"':''}><th scope="row">${n}</th><td>${l.length}</td><td>${eur(sum(l))}</td><td class="${g===null?'':tone(g)}">${g===null?'–':eur(g)}</td></tr>`;
   $('sumT').hidden=!regs.length&&!orders.length;$('sumWhen').textContent=label();
-  $('sumBody').innerHTML=line('Compras',buys,null)+line('Por entregar',op.list,gain(op.list))+line('Entregues',done,gain(done))+line('Total de vendas',[...op.list,...done],gain([...op.list,...done]),true);
+  // O que foi comprado, produto a produto, do valor maior para o menor.
+  const what=new Map();for(const r of buys){const k=Calc.key(r.product),x=what.get(k)||{n:r.product,q:0,t:0};x.q+=r.qty;x.t+=r.total;what.set(k,x)}
+  const bought=[...what.values()].sort((a,b)=>b.t-a.t).map(x=>`<tr class="sub"><th scope="row" colspan="2">${esc(x.n)}<small>${units(Math.round(x.q*1000)/1000)} a ${eur(x.t/x.q)}</small></th><td>${eur(x.t)}</td><td></td></tr>`).join('');
+  $('sumBody').innerHTML=line('Compras',buys,null)+bought+line('Por entregar',op.list,gain(op.list))+line('Entregues',done,gain(done))+line('Total de vendas',[...op.list,...done],gain([...op.list,...done]),true);
   document.querySelectorAll('#oTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.otab===otab));
   const shown=orders.filter(r=>gone.includes(r)||r.refund==='falta');
   for(const [k,n] of [['abertas',op.count],['entregues',done.length],['canceladas',shown.length]]){const e=$('n-'+k);e.hidden=!n;e.textContent=n>99?'99+':n}
@@ -250,7 +253,7 @@ function shift(d){if(period.length===4)period=String(+period+d);else{const [y,m]
 
 function openForm(type,r,fields){
   edit={type,id:r?.id||null};dateTouched=!!r;$('del').hidden=!r;$('void').hidden=!r||!host?.change||!['venda','encomenda'].includes(type);$('void').textContent=type==='venda'?'Cancelar venda':'Cancelar encomenda';
-  const o=type==='encomenda';$('clientRow').hidden=!o&&type!=='venda';$('clientL').textContent=o?'Cliente':'Cliente, opcional';for(const i of ['orderRow','noteRow','paidRow'])$(i).hidden=!o;$('paid').checked=!!(fields?fields.paid:r?.paid);$('sentRow').hidden=!(type==='venda'&&!r&&host?.change);$('sent').checked=false;
+  const o=type==='encomenda';$('clientRow').hidden=!o&&type!=='venda';$('clientL').textContent=o?'Cliente':'Cliente, opcional';for(const i of ['orderRow','noteRow','paidRow'])$(i).hidden=!o;if(type==='compra')$('noteRow').hidden=false;$('memo').placeholder=type==='compra'?'Ex.: onde compraste, cores, modelo':'';$('paid').checked=!!(fields?fields.paid:r?.paid);$('sentRow').hidden=!(type==='venda'&&!r&&host?.change);$('sent').checked=false;
   if(!r&&!fields)$('paid').checked=!!recent(x=>typeof x.paid==='boolean')[0]?.paid;$('dT').textContent=TXT[type][r?1:0];const d=type==='despesa';
   $('qtyRow').hidden=$('modeRow').hidden=d;$('valRow').classList.toggle('one',d);$('lProd').textContent=d?'Descrição':'Produto';$('product').placeholder=d?'Ex.: renda, portes, sacos':'';
   if(d)$('product').removeAttribute('list');else $('product').setAttribute('list','names');
@@ -297,7 +300,7 @@ function live(){
   {const t=edit.type,un=$('mode').value!=='total',dt=$('date').value;$('lVal').textContent=t==='despesa'?'Valor (€)':un?'Por unidade (€)':t==='compra'?'Total pago (€)':'Total (€)';
   document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.mode==='un')===un));
   $('saleRow').hidden=t!=='compra'||!host?.change||priceOf(Calc.key($('product').value))!==null;
-  $('moreT').textContent=(dt?'Data: '+day(dt).toLowerCase():'Escolher data')+(t==='encomenda'?', prazo, contacto e nota':', mudar')}
+  $('moreT').textContent=(dt?'Data: '+day(dt).toLowerCase():'Escolher data')+(t==='encomenda'?', prazo, contacto e nota':t==='compra'?', juntar nota':', mudar')}
   if(edit.type==='venda')$('paidRow').hidden=!notSent();
   const {qty,total}=read(),d=edit.type==='despesa',ok=!d&&qty>0&&total>=0;$('sum').hidden=!ok;if(!ok)return;
   let gain=0,m=`Total: ${eur(total)} (${eur(total/qty)} por unidade)`;
@@ -327,7 +330,7 @@ async function submit(ev){
   const order=type==='encomenda'||notSent(),client=$('client').value.trim().replace(/\s+/g,' '),due=$('due').value;if(type==='encomenda'&&!id&&!client)return fail('Escreve o nome do cliente.','client');
   const old=find(id),ref=id?col.doc(id):col.doc();
   const {id:_,...was}=old||{},body={...was,type,product,qty,total,date,created:old?.created||Date.now()};
-  if(order)Object.assign(body,{type:'encomenda',state:'aberta',client,contact:$('contact').value.trim(),due,note:$('memo').value.trim(),paid:$('paid').checked});else if(type==='venda'){if(client)body.client=client;else delete body.client}
+  if(order)Object.assign(body,{type:'encomenda',state:'aberta',client,contact:$('contact').value.trim(),due,note:$('memo').value.trim(),paid:$('paid').checked});else if(type==='compra'){const n=$('memo').value.trim();if(n)body.note=n;else delete body.note}else if(type==='venda'){if(client)body.client=client;else delete body.client}
   const s=order?null:shortBy([...regs.filter(r=>r.id!==ref.id),{...body,id:ref.id}]);
   if(s)return fail(`Stock insuficiente de “${s.product}” (em falta: ${num(s.qty)}) em ${s.date.split('-').reverse().join('/')}. Regista primeiro a compra ou corrige a quantidade.`);
   busy=true;$('save').disabled=true;
