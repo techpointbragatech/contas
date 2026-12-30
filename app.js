@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g
 const eur=c=>(Math.round(c)/100).toLocaleString('pt-PT',{style:'currency',currency:'EUR'}), num=n=>n.toLocaleString('pt-PT',{maximumFractionDigits:3});
 const pad=n=>String(n).padStart(2,'0'), today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const TXT={compra:['Nova compra','Editar compra','Compra'],venda:['Nova venda','Editar venda','Venda'],encomenda:['Nova encomenda','Editar encomenda','Encomenda'],despesa:['Nova despesa','Editar despesa','Despesa']};
-const MANY={compra:['compra','compras','Registar compra'],venda:['venda','vendas','Registar venda'],encomenda:['encomenda','encomendas','Registar encomenda'],despesa:['despesa','despesas','Registar despesa']};
+const MANY={compra:['compra','compras','Registar compra'],venda:['venda','vendas','Registar venda'],encomenda:['encomenda','encomendas','Registar encomenda'],despesa:['despesa','despesas','Registar despesa'],perda:['saída sem venda','saídas sem venda','Tirar do stock']};
 const FIELDS=['product','qty','mode','value','date','sale','client','contact','due','memo'];
 const host=window.claude?.use?window.claude:window.Loja;
 let kind='compra',caixa=null,gPick=null,gOver=null;
@@ -31,14 +31,16 @@ const hue=k=>[...k].reduce((h,c)=>(h*31+c.charCodeAt(0))%6,7);
 const face=p=>{const f=metas.get(p.key)?.photo;return `<i class="face f${hue(p.key)}"${f?` data-photo="${esc(f)}"`:''} aria-hidden="true">${esc([...p.name][0]?.toLocaleUpperCase('pt'))}</i>`};
 const priceOf=k=>{const v=metas.get(k)?.price;return Number.isInteger(v)&&v>=0?v:null},dec=c=>(c/100).toFixed(2).replace('.',',');
 function fill(){if(host?.photos&&!$('v-produtos').hidden)document.querySelectorAll('[data-photo]').forEach(el=>{const p=el.dataset.photo;el.removeAttribute('data-photo');host.photos.get(p).then(u=>{const i=new Image();i.alt='';i.onload=()=>el.replaceChildren(i);i.src=u}).catch(()=>el.setAttribute('data-photo',p))})}
-const ICON={compra:'<path d="M4 8h16l-1.5 12h-13zM8.5 8a3.5 3.5 0 0 1 7 0"/>',venda:'<path d="M12 19V5M6 11l6-6 6 6"/>',encomenda:'<path d="M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9"/>',despesa:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>'};
+const ICON={perda:'<path d="M4 13v7h16v-7M12 4v11M7 10l5 5 5-5"/>',compra:'<path d="M4 8h16l-1.5 12h-13zM8.5 8a3.5 3.5 0 0 1 7 0"/>',venda:'<path d="M12 19V5M6 11l6-6 6 6"/>',encomenda:'<path d="M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9"/>',despesa:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>'};
 for(const id of ['reg','kinds'])$(id).innerHTML=Object.keys(TXT).map(t=>`<button type="button" class="kind" data-new="${t}" disabled><i class="ic ${t}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[t]}</svg></i><span>${TXT[t][2]}</span></button>`).join('');
 const day=d=>{const t=today();if(d===t)return'Hoje';const y=new Date();y.setDate(y.getDate()-1);if(d===y.getFullYear()+'-'+pad(y.getMonth()+1)+'-'+pad(y.getDate()))return'Ontem';const [a,m,g]=d.split('-');return new Date(+a,m-1,+g).toLocaleDateString('pt-PT',{weekday:'long',day:'numeric',month:'long'})};
 // Lucro de uma venda (custo real) ou de uma encomenda (previsto). null quando não se sabe o custo.
 const costOf=k=>Calc.unitCost(units1.get(k),metas.get(k)?.cost);
 const gainOf=r=>{if(r.type==='venda')return costs.has(r.id)?r.total-costs.get(r.id):null;const c=costOf(Calc.key(r.product));return c===null?null:Math.round(r.total-c*r.qty)};
 const gainTxt=r=>{const g=gainOf(r);return g===null?`<button type="button" class="nocost" data-prod="${esc(Calc.key(r.product))}" data-cost="1">Pôr custo</button>`:`<small class="${tone(g)}">${tone(g)==='neg'?'Prejuízo':'Lucro'} ${eur(Math.abs(g))}</small>`};
+const whyOut=r=>r.reason||(r.ref?'Venda cancelada':r.note)||'Sem motivo';
 const moves=l=>{let last='';return l.map(r=>{const h=r.date!==last?`<h3>${esc(day(r.date))}</h3>`:'';last=r.date;
+  if(r.type==='perda')return h+`<button class="mv" data-out="${esc(r.id)}"><i class="ic despesa" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON.perda}</svg></i><span><b>${esc(r.product)}</b><small>Saiu do stock, ${units(r.qty)}. ${esc(whyOut(r))}</small></span><strong class="neg">−${eur(costs.get(r.id)||0)}</strong></button>`;
   return h+`<button class="mv" data-edit="${esc(r.id)}"><i class="ic ${r.type}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[r.type]}</svg></i><span><b>${esc(r.product)}</b><small>${TXT[r.type][2]}${r.type==='despesa'?'':`, ${num(r.qty)} × ${eur(r.total/r.qty)}`}${r.client?', '+esc(r.client):''}</small></span><strong class="${r.type==='venda'?'pos':'neg'}">${r.type==='venda'?'+':'−'}${eur(r.total)}${r.type==='venda'&&gainOf(r)!==null?gainTxt(r):''}</strong></button>`}).join('')};
 
 function chart(){
@@ -59,7 +61,7 @@ function render(){
   const s=Calc.summary(regs,period);
   money('fSpent',s.spent,tone(-s.spent));money('fSold',s.sold,tone(s.sold));money('fProfit',s.profit,tone(s.profit));$('hero').classList.toggle('loss',tone(s.profit)==='neg');$('hName').textContent=tone(s.profit)==='neg'?'Prejuízo':'Lucro';
   $('sSpent').textContent=`Compras ${eur(s.purchases)}, despesas ${eur(s.expenses)}`;
-  $('sSold').textContent=(s.sold?`Custou-te ${eur(s.cogs)}`:'Ainda sem vendas')+(s.lost?`, perdeste ${eur(s.lost)} em produtos`:'');
+  $('sSold').textContent=(s.sold?`Custou-te ${eur(s.cogs)}`:'Ainda sem vendas')+(s.lost?`, mais ${eur(s.lost)} de produtos que saíram sem venda`:'');
   $('sProfit').textContent=s.sold?`${num(Math.round(s.profit/s.sold*1000)/10)}% do que vendeste`:s.spent?'Ainda sem vendas neste período':'Sem movimentos neste período';
   $('fStock').textContent=eur(s.stockValue);
   cashCard();graph();months();const op=Calc.open([...regs,...orders],today());tasks(op);orderList(op);
@@ -71,13 +73,13 @@ function render(){
   $('prods').innerHTML=ps.map(q=>{const pv=priceOf(q.key),fc=pv===null?null:Calc.forecast(q,pv),p=fc?{...q,unitCost:fc.cost,unitSale:pv,unitProfit:fc.profit}:q;const loss=p.unitProfit!==null&&p.unitProfit<0,w=loss?p.unitSale/p.unitCost*100:p.unitSale?p.unitCost/p.unitSale*100:100;
     return `<article><div class="top"><button class="who" data-prod="${esc(p.key)}" ${host?.change?'':'disabled'} aria-label="Editar ${esc(p.name)}">${face(p)}<span><b>${esc(p.name)}</b><small>${num(p.stock)} em stock${op.reserved.get(p.key)?`, ${num(op.reserved.get(p.key))} ${op.reserved.get(p.key)===1?'reservado':'reservados'}`:''}${p.soldQty?`, ${num(p.soldQty)} vendidos`:''}</small></span></button><button class="sell" data-sell="${esc(p.key)}" ${p.stock>0?'':'disabled'} aria-label="Vender ${esc(p.name)}">Vender</button></div>
     ${p.unitSale===null?'':`<div class="split" aria-hidden="true"><i style="width:${w}%"></i><i class="${loss?'dn':'up'}"></i></div>`}
-    <dl><div><dt>Custo/un.</dt><dd>${p.unitCost===null?'–':eur(p.unitCost)}</dd></div><div><dt>${fc?'Preço de venda':'Venda/un.'}</dt><dd>${p.unitSale===null?'–':eur(p.unitSale)}</dd></div><div><dt>Lucro/un.</dt><dd class="${p.unitProfit===null?'':tone(p.unitProfit)}">${p.unitProfit===null?'–':eur(p.unitProfit)}</dd></div><div><dt>Lucro total</dt><dd class="${p.soldQty?tone(p.profit):''}">${p.soldQty?eur(p.profit):'–'}</dd></div></dl>${host?.change&&pv===null?`<button class="sell ask" data-prod="${esc(p.key)}" data-ask="1">Pôr preço de venda</button>`:''}</article>`}).join('')
+    <dl><div><dt>Custo/un.</dt><dd>${p.unitCost===null?'–':eur(p.unitCost)}</dd></div><div><dt>${fc?'Preço de venda':'Venda/un.'}</dt><dd>${p.unitSale===null?'–':eur(p.unitSale)}</dd></div><div><dt>Lucro/un.</dt><dd class="${p.unitProfit===null?'':tone(p.unitProfit)}">${p.unitProfit===null?'–':eur(p.unitProfit)}</dd></div><div><dt>Lucro total</dt><dd class="${p.soldQty?tone(p.profit):''}">${p.soldQty?eur(p.profit):'–'}</dd></div></dl>${host?.change&&pv===null?`<button class="sell ask" data-prod="${esc(p.key)}" data-ask="1">Pôr preço de venda</button>`:''}${host?.change&&p.stock>0?`<button class="sell ask" data-take="${esc(p.key)}" aria-label="Tirar ${esc(p.name)} do stock">Tirar do stock</button>`:''}</article>`}).join('')
     ||`<p class="empty">${qp?'Nenhum produto com esse nome.':'Os produtos aparecem aqui quando registares a primeira compra.'}</p>`;
   fill();
-  const all=Calc.order(regs).filter(r=>r.type!=='perda'&&r.date.startsWith(period)).reverse(),own=all.filter(r=>r.type===kind),l=own.filter(r=>!q||Calc.key(r.product+' '+(r.client||'')).includes(q)),[one,many,add]=MANY[kind];
+  const all=Calc.order(regs).filter(r=>r.date.startsWith(period)).reverse(),own=all.filter(r=>r.type===kind),l=own.filter(r=>!q||Calc.key(r.product+' '+(r.client||'')+' '+(r.type==='perda'?whyOut(r):'')).includes(q)),[one,many,add]=MANY[kind];
   document.querySelectorAll('[data-kind]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.kind===kind));
-  $('kSum').innerHTML=`<div><small>${own.length} ${own.length===1?one:many}</small><strong class="${own.length?kind==='venda'?'pos':'neg':''}">${eur(own.reduce((s,r)=>s+r.total,0))}</strong></div><button class="go" data-new="${kind}">${add}</button>`;
-  $('list').innerHTML=moves(l)||`<p class="empty">${q?'Nada encontrado.':`Sem ${many} neste período.`}</p>`;
+  $('kSum').innerHTML=`<div><small>${own.length} ${own.length===1?one:many}</small><strong class="${own.length?kind==='venda'?'pos':'neg':''}">${eur(own.reduce((s,r)=>s+(kind==='perda'?costs.get(r.id)||0:r.total),0))}</strong></div><button class="go" ${kind==='perda'?'data-goto="produtos"':`data-new="${kind}"`}>${add}</button>`;
+  $('list').innerHTML=moves(l)||`<p class="empty">${q?'Nada encontrado.':kind==='perda'?'Nada saiu do stock sem venda neste período.':`Sem ${many} neste período.`}</p>`;
   $('recent').innerHTML=moves(all.slice(0,5))||(regs.length?'<p class="empty">Sem movimentos neste período.</p>':'<div class="empty"><p>Começa pela primeira compra: o produto, quantos compraste e quanto pagaste.</p><button class="go" data-new="compra">Registar compra</button></div>');
   $('names').innerHTML=[...new Map([...regs,...orders].filter(r=>r.type!=='despesa').map(r=>[Calc.key(r.product),r.product]).reverse())].map(([,n])=>`<option value="${esc(n)}">`).join('');
 }
@@ -168,6 +170,32 @@ async function saveVoid(ev){
   busy=true;$('xSave').disabled=true;
   try{const back=await run(m=>Calc.cancel(m,r.id,o),r.type==='venda'?'Cancelar venda':'Cancelar encomenda');$('xdlg').close();toast(r.type==='venda'?'Venda cancelada':'Encomenda cancelada',back)}
   catch(e){bad(saveErr(e))}finally{busy=false;$('xSave').disabled=false}
+}
+// Tirar unidades do stock sem ser por venda, e repor.
+let taking=null;
+function openTake(k){
+  const p=Calc.summary(regs,'').products.find(p=>p.key===k);if(!p||!(p.stock>0)||busy||!host?.change)return;
+  taking=p;$('wForm').reset();$('wWhat').textContent=`${p.name}, ${num(p.stock)} em stock`;$('wQty').value='1';$('wErr').hidden=true;takeSum();$('wdlg').showModal();$('wT').focus();
+}
+const takeQty=()=>Math.round(Calc.parseNum($('wQty').value)*1000)/1000;
+function takeSum(){
+  const p=taking,q=takeQty(),ok=q>0&&q<=p.stock;$('wSum').hidden=!ok;if(!ok)return;
+  const left=Math.round((p.stock-q)*1000)/1000,held=Calc.open([...regs,...orders],today()).reserved.get(p.key)||0;
+  $('wSum').textContent=`Ficam ${num(left)} em stock. Conta como ${eur(q===p.stock?p.stockValue:p.stockValue*q/p.stock)} de prejuízo.${held>left?` Atenção: tens ${num(held)} ${held===1?'reservado':'reservados'} para encomendas.`:''}`;
+}
+async function saveTake(ev){
+  ev.preventDefault();if(busy)return;const p=taking,qty=takeQty(),bad=m=>{$('wErr').textContent=m;$('wErr').hidden=false};
+  if(!(qty>0&&qty<=p.stock)){bad(`Escreve uma quantidade até ${num(p.stock)}.`);return $('wQty').focus()}
+  const o={id:crypto.randomUUID(),qty,reason:$('wReason').value,note:$('wNote').value.trim(),date:today(),now:Date.now()};
+  busy=true;$('wSave').disabled=true;
+  try{const back=await run(m=>Calc.takeOut(m,p.name,o),'Tirar do stock');$('wdlg').close();toast(units(qty)+(qty===1?' tirada do stock':' tiradas do stock'),back)}
+  catch(e){bad(saveErr(e))}finally{busy=false;$('wSave').disabled=false}
+}
+async function putBack(id){
+  const r=find(id);if(!r||busy||!host?.change)return;
+  if(r.ref){otab='canceladas';location.hash='encomendas';render();return toast('Esta saída vem de uma venda cancelada. Repõe a venda aqui para a anular.')}
+  if(!await ask('Repor no stock?',`${num(r.qty)} × ${r.product}, ${whyOut(r)}${r.reason&&r.note?` (${r.note})`:''}. ${r.qty===1?'Volta':'Voltam'} ao stock e ${eur(costs.get(id)||0)} deixam de contar como prejuízo.`,'Repor no stock','Deixar como está')||busy)return;
+  busy=true;try{toast('Reposto no stock',await run(m=>Calc.putBack(m,id),'Repor no stock'))}catch(e){toast(saveErr(e))}finally{busy=false}
 }
 // Gráfico de vendas, gastos e lucro. Tocar numa coluna mostra os valores dessa semana ou mês na legenda.
 const SER=[['sold','Vendas'],['spent','Gastos'],['profit','Lucro']];
@@ -286,7 +314,7 @@ async function submit(ev){
 async function del(id){
   const r=find(id);if(!r||busy)return;
   const s=r.type==='encomenda'?null:shortBy(regs.filter(x=>x.id!==id));
-  if(s)return fail(`Não dá para apagar: já vendeste “${s.product}” desta compra. Apaga primeiro a venda.`);
+  if(s)return fail(`Não dá para apagar: já saiu “${s.product}” desta compra. Apaga primeiro a venda ou repõe o que tiraste do stock.`);
   if(!await ask(`Apagar esta ${MANY[r.type][0]}?`,`${r.product}, ${eur(r.total)}.${r.type==='venda'||r.type==='encomenda'?' Desaparece do histórico. Se o cliente desistiu, usa antes “Cancelar”.':''}`,'Apagar','Não apagar')||busy)return;
   busy=true;
   try{await col.doc(id).delete();$('dlg').close();const {id:_,...b}=r;toast(TXT[r.type][2]+' apagada',()=>col.doc(id).set(b))}
@@ -354,6 +382,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if(d.new){$('kdlg').close();openForm(d.new)}
   else if(d.g){const i=+d.g;gOver=null;gPick=gPick?.i===i?null:{p:period,i};graph.show()}
   else if(d.kind){kind=d.kind;$('q').value='';render()}
+  else if(d.take)openTake(d.take);
+  else if(d.out)putBack(d.out);
+  else if(d.goto)location.hash=d.goto;
   else if(d.act)act(d.act,d.id);
   else if(d.otab){otab=d.otab;$('oq').value='';if(location.hash!=='#encomendas')location.hash='encomendas';render()}
   else if(d.edit){const r=find(d.edit);if(r)openForm(r.type,r)}
@@ -363,15 +394,16 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
 addEventListener('hashchange',show);show();
 document.querySelector('nav').addEventListener('click',e=>{const l=e.target.closest('a');if(l){e.preventDefault();const h=l.getAttribute('href');if(location.hash===h)scrollTo(0,0);else location.hash=h}});
 $('del').onclick=()=>del(edit.id);$('void').onclick=()=>{const r=find(edit.id);if(r&&!busy)openVoid(r)};$('xForm').onsubmit=saveVoid;$('xForm').oninput=()=>{$('xErr').hidden=true;voidSum()};$('xCancel').onclick=()=>leave($('xdlg'));$('oq').oninput=render;$('qp').oninput=render;
+$('wForm').onsubmit=saveTake;$('wForm').oninput=()=>{$('wErr').hidden=true;takeSum()};$('wCancel').onclick=()=>leave($('wdlg'));
 $('kCancel').onclick=()=>$('kdlg').close();
 $('cYes').onclick=()=>reply(true);$('cNo').onclick=()=>reply(false);$('cdlg').onclose=()=>{if(!$('cdlg').open)reply(false)};
 // O browser pode fechar uma janela com Escape sem avisar; aqui passa sempre pela pergunta.
-addEventListener('keydown',e=>{if(e.key!=='Escape'||e.isComposing)return;const g=$('cdlg').open?null:[$('dlg'),$('pdlg'),$('mdlg'),$('xdlg')].find(x=>x.open);if($('cdlg').open){e.preventDefault();reply(false)}else if(g){e.preventDefault();leave(g)}},true);
-addEventListener('beforeunload',e=>{if(($('dlg').open||$('pdlg').open||$('mdlg').open||$('xdlg').open)&&!document.body.dataset.leave)e.preventDefault()});
-for(const g of [$('dlg'),$('pdlg'),$('kdlg'),$('cdlg'),$('mdlg'),$('xdlg')])g.onclick=e=>{if(e.target===g&&!busy){const r=g.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right){if(g!==$('kdlg')&&g!==$('cdlg'))leave(g);else g.close()}}};
+addEventListener('keydown',e=>{if(e.key!=='Escape'||e.isComposing)return;const g=$('cdlg').open?null:[$('dlg'),$('pdlg'),$('mdlg'),$('xdlg'),$('wdlg')].find(x=>x.open);if($('cdlg').open){e.preventDefault();reply(false)}else if(g){e.preventDefault();leave(g)}},true);
+addEventListener('beforeunload',e=>{if(($('dlg').open||$('pdlg').open||$('mdlg').open||$('xdlg').open||$('wdlg').open)&&!document.body.dataset.leave)e.preventDefault()});
+for(const g of [$('dlg'),$('pdlg'),$('kdlg'),$('cdlg'),$('mdlg'),$('xdlg'),$('wdlg')])g.onclick=e=>{if(e.target===g&&!busy){const r=g.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right){if(g!==$('kdlg')&&g!==$('cdlg'))leave(g);else g.close()}}};
 $('gPlot').onpointerover=e=>{if(e.pointerType!=='mouse')return;const b=e.target.closest('[data-g]');gOver=b?+b.dataset.g:null;graph.show?.()};$('gPlot').onpointerleave=()=>{gOver=null;graph.show?.()};
 $('hEdit').onclick=openCash;$('mForm').onsubmit=saveCash;$('mCancel').onclick=()=>leave($('mdlg'));$('mVal').oninput=()=>$('mErr').hidden=true;
-for(const id of ['dlg','pdlg','mdlg','xdlg'])$(id).oncancel=e=>{if(e.target!==$(id))return;e.preventDefault();leave($(id))};$('pCancel').onclick=()=>leave($('pdlg'));$('pForm').onsubmit=saveProduct;
+for(const id of ['dlg','pdlg','mdlg','xdlg','wdlg'])$(id).oncancel=e=>{if(e.target!==$(id))return;e.preventDefault();leave($(id))};$('pCancel').onclick=()=>leave($('pdlg'));$('pForm').onsubmit=saveProduct;
 $('pCost').oninput=$('pPrice').oninput=()=>{pErr();pCalc()};$('pCam').onchange=$('pFile').onchange=pick;$('pDel').onclick=()=>{shot=null;preview(null)};
 $('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);
 $('mMes').onclick=()=>{if(period.length===4){const t=today();period=t.startsWith(period)?t.slice(0,7):period+'-12';render()}};

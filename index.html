@@ -23,8 +23,8 @@ button:disabled{opacity:.45;cursor:default}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 small{display:block;font-size:14px;color:var(--soft)}b{font-weight:600;overflow-wrap:anywhere}
 .go{background:var(--acc);color:#fff;padding:0 20px;min-height:48px}.go:hover{background:var(--acch)}
-.ghost,.sell,#void,#xCancel,#cancel,#pCancel,#mCancel,#kCancel,#ios button,#gForgot,#cYes{background:var(--card);border:1px solid var(--rest);padding:0 16px}
-.ghost:hover,.sell:hover,#void:hover,#xCancel:hover,#cancel:hover,#pCancel:hover,#mCancel:hover,#kCancel:hover{background:var(--bg)}
+.ghost,.sell,#void,#xCancel,#wCancel,#cancel,#pCancel,#mCancel,#kCancel,#ios button,#gForgot,#cYes{background:var(--card);border:1px solid var(--rest);padding:0 16px}
+.ghost:hover,.sell:hover,#void:hover,#xCancel:hover,#wCancel:hover,#cancel:hover,#pCancel:hover,#mCancel:hover,#kCancel:hover{background:var(--bg)}
 .bar{position:fixed;z-index:4;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:#1b3557}
 #app{max-width:1240px;margin:auto;padding:env(safe-area-inset-top,0px) max(16px,env(safe-area-inset-left,0px)) calc(104px + env(safe-area-inset-bottom,0px))}
 header{padding:18px 0 14px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
@@ -66,8 +66,8 @@ h1{font-size:22px;line-height:1.2;font-weight:600;letter-spacing:-.01em;margin:0
 .pick input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;font-size:0}.pick label:focus-within{outline:2px solid var(--link);outline-offset:2px}.pick #pDel{background:none;border:0;color:var(--red);flex-basis:100%}
 .ask{width:100%;margin-top:14px}
 #pCalc{background:var(--upbg);border-radius:8px;padding:12px 14px;display:grid;gap:6px}#pCalc span{display:flex;justify-content:space-between;gap:12px}#pCalc.bad{background:var(--redbg)}
-#pTitle,#xT{outline:0}#xErr,#pErr,#mErr,#err{margin:0;color:var(--red);font-weight:500}#xSave,#pSave,#mSave,#save{flex:1}#xCancel,#pCancel,#mCancel,#cancel{min-height:48px}
-#xT,#pTitle,#kT,#mT,#cT,#dT{font-size:20px;font-weight:600}
+#pTitle,#wT,#xT{outline:0}#xErr,#wErr,#pErr,#mErr,#err{margin:0;color:var(--red);font-weight:500}#xSave,#wSave,#pSave,#mSave,#save{flex:1}#xCancel,#wCancel,#pCancel,#mCancel,#cancel{min-height:48px}
+#xT,#wT,#pTitle,#kT,#mT,#cT,#dT{font-size:20px;font-weight:600}
 @media(pointer:fine){#lCam{display:none}}
 .sell{color:var(--link)}
 .split{display:flex;gap:2px;height:6px;margin-top:16px}.split i{background:var(--rest);border-radius:3px}.split .up,.split .dn{flex:1;background:var(--up)}.split .dn{background:var(--red)}
@@ -108,12 +108,13 @@ form input,form select{width:100%;min-height:48px;border:1px solid light-dark(#8
 #toast button{padding:0 14px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .todo{margin:8px -16px -8px}.todo button{width:100%;display:grid;grid-template-columns:8px minmax(0,1fr) 18px;gap:12px;align-items:center;text-align:left;padding:10px 16px;border-radius:0;border-top:1px solid var(--line)}.todo button:hover{background:var(--bg)}.todo button:focus-visible{outline-offset:-2px}.todo svg{width:18px;height:18px;color:var(--soft)}.dot{width:8px;height:8px;border-radius:50%;background:light-dark(#c98a12,#e0ab48)}.dot.bad{background:var(--red)}
 .tb{width:100%;border-collapse:collapse;margin:10px 0 12px}.tb th,.tb td{padding:10px 0 10px 10px;text-align:right;font-weight:500;border-bottom:1px solid var(--line);white-space:nowrap}.tb th:first-child{text-align:left;padding-left:0}.tb thead th{font-size:14px;color:var(--soft);padding-top:0}.tb .tot>*{font-weight:600}@media(max-width:359px){.tb{font-size:14px}}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.tabs [data-kind]{min-width:0;padding:0 2px}@media(max-width:430px){.tabs [data-kind]{font-size:14px}}
 .duo{display:grid;gap:12px}.osum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}.osum .card{padding:12px}.osum small{font-size:13px}
 .tools{display:grid;gap:12px;margin-bottom:12px}.tools .find{margin:0}#oTabs{margin-top:18px}.cnt{top:-15px;left:auto;right:3px;min-width:22px;height:22px;border-radius:11px;line-height:22px;font-size:13px;box-shadow:0 0 0 2px var(--bg)}.cnt.ok{background:var(--up)}.cnt.off{background:var(--soft)}#oTabs button{position:relative;padding:0 4px;white-space:nowrap}#oWhy{margin:0 0 12px}
 .ord{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:14px 16px;align-items:start}.ord+.ord{border-top:1px solid var(--line)}.amt{text-align:right;white-space:nowrap}.amt strong{font-weight:600}.amt small,.mv strong small{font-size:13px;font-weight:500}.mv strong{text-align:right}small.pos{color:var(--up)}small.neg{color:var(--red)}.nocost{min-height:32px;padding:0;font-size:13px;color:var(--link);text-decoration:underline;text-underline-offset:3px}.ord .off{color:var(--soft);text-decoration:line-through}.om{text-align:left;padding:0;min-height:0}.om:is(button):hover b{text-decoration:underline;text-underline-offset:3px}.om small{overflow-wrap:anywhere}
 .tags{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.tag{font-style:normal;font-size:13px;padding:2px 8px;border-radius:5px;background:var(--wash);color:var(--ink)}.tag.bad{background:var(--redbg);color:var(--red)}.tag.ok{background:var(--upbg);color:var(--up)}.tag.warn{background:light-dark(#fff3d1,#3b3118);color:light-dark(#6e4d00,#f0cd7a)}
 .oa{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}.oa button{flex:1 1 auto;padding:0 12px;white-space:nowrap}.sell.red,#void{color:var(--red)}.sell.main{background:var(--acc);border-color:var(--acc);color:#fff}.sell.main:hover{background:var(--acch)}
-.chk{display:flex;align-items:center;gap:10px;min-height:44px}form .chk input{width:20px;height:20px;min-height:0;margin:0;flex:none;accent-color:var(--acc)}#xSum{margin:0;border-radius:8px;padding:12px 14px;background:var(--bg)}.go.danger{background:light-dark(#b83227,#b5443a)}.go.danger:hover{background:light-dark(#992920,#9f3a31)}#void{min-height:46px}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px}form .chk input{width:20px;height:20px;min-height:0;margin:0;flex:none;accent-color:var(--acc)}#xSum,#wSum{margin:0;border-radius:8px;padding:12px 14px;background:var(--bg)}.go.danger{background:light-dark(#b83227,#b5443a)}.go.danger:hover{background:light-dark(#992920,#9f3a31)}#void{min-height:46px}
 .locked #app,.locked nav{display:none}
 #gate{max-width:440px;margin:auto;padding:calc(48px + env(safe-area-inset-top,0px)) 16px 40px}#gate h1{margin-bottom:14px}#gate p{color:var(--soft);margin:0 0 16px}
 #gate form{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin:0}#gate a{color:var(--link);font-weight:500}
@@ -169,8 +170,8 @@ form input,form select{width:100%;min-height:48px;border:1px solid light-dark(#8
 <div class="tools"><input class="find" id="oq" type="search" placeholder="Procurar cliente ou produto" aria-label="Procurar cliente ou produto"><button class="go" data-new="encomenda">Nova encomenda</button></div><p id="oWhy" class="foot" hidden></p><div class="moves" id="oList"></div></section>
 <section id="v-produtos" hidden><input class="find" id="qp" type="search" placeholder="Procurar produto" aria-label="Procurar produto"><div id="prods"></div>
 <p class="foot">Toca num produto para mudar o nome, o preço de venda ou a foto. O custo é a média do que pagaste pelo stock disponível. A barra mostra que parte do preço de venda é custo (cinzento) e que parte é lucro (verde). O vermelho é o que ficou por recuperar quando vendes abaixo do custo.</p></section>
-<section id="v-movimentos" hidden><div class="seg tabs" role="group" aria-label="Ver"><button data-kind="compra">Compras</button><button data-kind="venda">Vendas</button><button data-kind="despesa">Despesas</button></div><div class="card ksum" id="kSum"></div><input class="find" id="q" type="search" placeholder="Procurar" aria-label="Procurar nesta lista"><div class="moves" id="list"></div>
-<div class="row sp"><p class="foot" style="margin:0">Toca num movimento para o editar ou apagar.</p><button class="ghost" id="csv" hidden>Exportar CSV</button></div></section>
+<section id="v-movimentos" hidden><div class="seg tabs" role="group" aria-label="Ver"><button data-kind="compra">Compras</button><button data-kind="venda">Vendas</button><button data-kind="despesa">Despesas</button><button data-kind="perda">Saídas</button></div><div class="card ksum" id="kSum"></div><input class="find" id="q" type="search" placeholder="Procurar" aria-label="Procurar nesta lista"><div class="moves" id="list"></div>
+<div class="row sp"><p class="foot" style="margin:0">Toca num movimento para o editar, apagar ou repor no stock.</p><button class="ghost" id="csv" hidden>Exportar CSV</button></div></section>
 </main></div>
 <nav aria-label="Principal"><div><a href="#inicio" id="t-inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Início</a><a href="#encomendas" id="t-encomendas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9"/></svg><span>Encomendas</span><em id="badge" hidden></em></a><a href="#produtos" id="t-produtos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8zM7.5 8.5h.01"/></svg>Produtos</a><a href="#movimentos" id="t-movimentos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v15M3.500 7.500L7 4l3.500 3.500M17 20V5M13.500 16.500L17 20l3.500-3.500"/></svg>Movimentos</a></div><button id="plus" data-new="" aria-label="Registar" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Registar</span></button></nav>
 <dialog id="kdlg" aria-labelledby="kT"><h2 id="kT">O que queres registar?</h2><div class="kinds" id="kinds"></div><button type="button" id="kCancel">Cancelar</button></dialog>
@@ -197,8 +198,13 @@ form input,form select{width:100%;min-height:48px;border:1px solid light-dark(#8
 <label>Nota, opcional<input id="xWhy" autocomplete="off" maxlength="300"></label>
 <label class="chk" id="xRefRow"><input id="xRef" type="checkbox">Já devolvi o dinheiro ao cliente</label>
 <p id="xSum" role="status"></p><p id="xErr" role="alert" hidden></p><div class="row"><button type="button" id="xCancel">Voltar</button><button class="go danger" id="xSave" type="submit"></button></div></form></dialog>
+<dialog id="wdlg" aria-labelledby="wT"><h2 id="wT" tabindex="-1">Tirar do stock</h2><small id="wWhat"></small><form id="wForm" novalidate>
+<label>Quantidade a tirar<input id="wQty" inputmode="decimal" autocomplete="off"></label>
+<label>Motivo<select id="wReason"><option>Oferta</option><option>Uso próprio</option><option>Estragado</option><option>Perdido</option><option>Outro motivo</option></select></label>
+<label>Nota, opcional<input id="wNote" autocomplete="off" maxlength="300"></label>
+<p id="wSum" role="status"></p><p id="wErr" role="alert" hidden></p><div class="row"><button type="button" id="wCancel">Cancelar</button><button class="go" id="wSave" type="submit">Tirar do stock</button></div></form></dialog>
 <dialog id="cdlg" role="alertdialog" aria-labelledby="cT" aria-describedby="cMsg"><h2 id="cT"></h2><p id="cMsg"></p><div class="ask2"><button type="button" class="go" id="cNo"></button><button type="button" id="cYes"></button></div></dialog>
 <div id="toast" role="status" hidden><span id="tMsg"></span><button id="tBtn">Anular</button></div>
-<script charset="utf-8" src="calc.js?v=18"></script>
-<script charset="utf-8" src="store.js?v=18"></script>
-<script charset="utf-8" src="app.js?v=18"></script></body></html>
+<script charset="utf-8" src="calc.js?v=19"></script>
+<script charset="utf-8" src="store.js?v=19"></script>
+<script charset="utf-8" src="app.js?v=19"></script></body></html>

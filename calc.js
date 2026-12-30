@@ -119,6 +119,17 @@ const Calc = (() => {
     unlink(m, id); m.set(id, was === 'venda' ? { ...x, type: 'venda' } : { ...x, state: 'aberta', ...(refund === 'feito' && { paid: false }) });
   }
   function wipe(m, id) { unlink(m, id); m.delete(id); }
+  // Unidades que saem sem venda (oferta, uso próprio, estragado): contam como prejuízo ao preço de custo.
+  function takeOut(m, name, o) {
+    const p = summary([...m.values()], '').products.find(p => p.key === key(name)), q = mil(o.qty);
+    if (!(q > 0)) stop('A quantidade tem de ser maior que zero.');
+    if (!p || q > mil(p.stock)) stop('Não há stock suficiente deste produto.');
+    m.set(o.id, { id: o.id, type: 'perda', product: p.name, qty: q / 1000, total: 0, date: o.date, created: o.now, reason: o.reason, ...(o.note && { note: o.note }) });
+  }
+  function putBack(m, id) {
+    const r = m.get(id); if (r?.type !== 'perda' || r.ref) stop('Esta saída já mudou noutro aparelho.');
+    m.delete(id);
+  }
   // Custo por unidade para prever o lucro: o do stock atual; sem stock, o que está na ficha; senão, o último conhecido.
   const unitCost = (p, fixed) => p && p.stock > 0 ? p.stockValue / p.stock : Number.isFinite(fixed) ? fixed : p?.unitCost ?? null;
   // Encomendas por entregar, da mais urgente para a menos. lack = unidades sem stock depois de servir as anteriores.
@@ -136,9 +147,9 @@ const Calc = (() => {
     const txt = s => { s = String(s ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
     const num = n => String(n).replace('.', ',');
     const rows = order(regs).map(r => [r.date, txt(r.type), txt(r.product), r.type === 'despesa' ? '' : num(r.qty),
-      r.type === 'despesa' ? '' : num((r.total / 100 / r.qty).toFixed(2)), num((r.total / 100).toFixed(2)), txt(r.client), r.type === 'encomenda' ? r.state === 'cancelada' ? txt('cancelada: ' + (r.reason || '')) : 'por entregar' : ''].join(';'));
+      r.type === 'despesa' ? '' : num((r.total / 100 / r.qty).toFixed(2)), num((r.total / 100).toFixed(2)), txt(r.client), r.type === 'encomenda' ? r.state === 'cancelada' ? txt('cancelada: ' + (r.reason || '')) : 'por entregar' : r.type === 'perda' ? txt(r.reason || r.note || '') : ''].join(';'));
     return '\ufeff' + ['Data;Tipo;Produto ou despesa;Quantidade;Valor por unidade;Total;Cliente;Estado', ...rows].join('\r\n') + '\r\n';
   }
-  return { key, parseNum, order, summary, missing, forecast, health, series, deliver, undeliver, cancel, reopen, wipe, open, unitCost, toCSV };
+  return { key, parseNum, order, summary, missing, forecast, health, series, deliver, undeliver, cancel, reopen, wipe, takeOut, putBack, open, unitCost, toCSV };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;
