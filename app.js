@@ -104,6 +104,11 @@ function orderList(op){
   const gone=orders.filter(r=>r.state==='cancelada'&&String(r.cancelled).startsWith(period)),done=regs.filter(r=>r.type==='venda'&&r.date.startsWith(period)),sum=l=>l.reduce((s,r)=>s+r.total,0),rate=gone.length+done.length?Math.round(gone.length/(gone.length+done.length)*100):0;
   const gsum=l=>{const g=l.map(gainOf);if(!l.length||g.includes(null))return'';const n=g.reduce((a,b)=>a+b,0);return `<small class="${tone(n)}">${tone(n)==='neg'?'Prejuízo':'Lucro'} ${eur(Math.abs(n))}</small>`};
   $('oSum').innerHTML=`<div class="card"><small>Por entregar</small><strong>${op.count}</strong><small>${eur(op.value)}</small>${gsum(op.list)}</div><div class="card"><small>Entregues</small><strong>${done.length}</strong><small>${eur(sum(done))}</small>${gsum(done)}</div><div class="card"><small>Canceladas</small><strong class="${gone.length?'neg':''}">${gone.length}</strong><small>${gone.length?`${eur(sum(gone))}, ${rate}% do total`:'Nenhuma neste período'}</small></div>`;
+  // Tabela do Início: compras, encomendas e vendas entregues, com o lucro de cada linha.
+  const buys=regs.filter(r=>r.type==='compra'&&r.date.startsWith(period)),gain=l=>{const g=l.map(gainOf);return g.includes(null)?null:g.reduce((a,b)=>a+b,0)};
+  const line=(n,l,g,all=false)=>`<tr${all?' class="tot"':''}><th scope="row">${n}</th><td>${l.length}</td><td>${eur(sum(l))}</td><td class="${g===null?'':tone(g)}">${g===null?'–':eur(g)}</td></tr>`;
+  $('sumT').hidden=!regs.length&&!orders.length;$('sumWhen').textContent=label();
+  $('sumBody').innerHTML=line('Compras',buys,null)+line('Por entregar',op.list,gain(op.list))+line('Entregues',done,gain(done))+line('Total de vendas',[...op.list,...done],gain([...op.list,...done]),true);
   document.querySelectorAll('#oTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.otab===otab));
   const shown=orders.filter(r=>gone.includes(r)||r.refund==='falta');
   for(const [k,n] of [['abertas',op.count],['entregues',done.length],['canceladas',shown.length]]){const e=$('n-'+k);e.hidden=!n;e.textContent=n>99?'99+':n}
