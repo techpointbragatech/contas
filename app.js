@@ -9,7 +9,7 @@ const FIELDS=['product','qty','mode','value','date','sale','client','contact','d
 const host=window.claude?.use?window.claude:window.Loja;
 let kind='compra',caixa=null,gPick=null,gOver=null;
 let metas=new Map(),prod=null,shot=null,auto='',autoSale='';
-let orders=[],otab='abertas',voided=null;const find=id=>regs.find(r=>r.id===id)||orders.find(r=>r.id===id);
+let costs=new Map(),units1=new Map(),orders=[],otab='abertas',voided=null;const find=id=>regs.find(r=>r.id===id)||orders.find(r=>r.id===id);
 let regs=[],ready=false,col=null,downloads=null,period=today().slice(0,7),edit=null,dateTouched=false,undo=null,tTimer,busy=false;
 
 // Pergunta antes de sair ou apagar. Devolve true só se a pessoa confirmar.
@@ -34,8 +34,12 @@ function fill(){if(host?.photos&&!$('v-produtos').hidden)document.querySelectorA
 const ICON={compra:'<path d="M4 8h16l-1.5 12h-13zM8.5 8a3.5 3.5 0 0 1 7 0"/>',venda:'<path d="M12 19V5M6 11l6-6 6 6"/>',encomenda:'<path d="M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9"/>',despesa:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>'};
 for(const id of ['reg','kinds'])$(id).innerHTML=Object.keys(TXT).map(t=>`<button type="button" class="kind" data-new="${t}" disabled><i class="ic ${t}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[t]}</svg></i><span>${TXT[t][2]}</span></button>`).join('');
 const day=d=>{const t=today();if(d===t)return'Hoje';const y=new Date();y.setDate(y.getDate()-1);if(d===y.getFullYear()+'-'+pad(y.getMonth()+1)+'-'+pad(y.getDate()))return'Ontem';const [a,m,g]=d.split('-');return new Date(+a,m-1,+g).toLocaleDateString('pt-PT',{weekday:'long',day:'numeric',month:'long'})};
+// Lucro de uma venda (custo real) ou de uma encomenda (previsto). null quando não se sabe o custo.
+const costOf=k=>Calc.unitCost(units1.get(k),metas.get(k)?.cost);
+const gainOf=r=>{if(r.type==='venda')return costs.has(r.id)?r.total-costs.get(r.id):null;const c=costOf(Calc.key(r.product));return c===null?null:Math.round(r.total-c*r.qty)};
+const gainTxt=r=>{const g=gainOf(r);return g===null?`<button type="button" class="nocost" data-prod="${esc(Calc.key(r.product))}" data-cost="1">Pôr custo</button>`:`<small class="${tone(g)}">${tone(g)==='neg'?'Prejuízo':'Lucro'} ${eur(Math.abs(g))}</small>`};
 const moves=l=>{let last='';return l.map(r=>{const h=r.date!==last?`<h3>${esc(day(r.date))}</h3>`:'';last=r.date;
-  return h+`<button class="mv" data-edit="${esc(r.id)}"><i class="ic ${r.type}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[r.type]}</svg></i><span><b>${esc(r.product)}</b><small>${TXT[r.type][2]}${r.type==='despesa'?'':`, ${num(r.qty)} × ${eur(r.total/r.qty)}`}${r.client?', '+esc(r.client):''}</small></span><strong class="${r.type==='venda'?'pos':'neg'}">${r.type==='venda'?'+':'−'}${eur(r.total)}</strong></button>`}).join('')};
+  return h+`<button class="mv" data-edit="${esc(r.id)}"><i class="ic ${r.type}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[r.type]}</svg></i><span><b>${esc(r.product)}</b><small>${TXT[r.type][2]}${r.type==='despesa'?'':`, ${num(r.qty)} × ${eur(r.total/r.qty)}`}${r.client?', '+esc(r.client):''}</small></span><strong class="${r.type==='venda'?'pos':'neg'}">${r.type==='venda'?'+':'−'}${eur(r.total)}${r.type==='venda'&&gainOf(r)!==null?gainTxt(r):''}</strong></button>`}).join('')};
 
 function chart(){
   const y=+period.slice(0,4),list=[];
@@ -51,6 +55,7 @@ function render(){
   document.querySelectorAll('[data-new]').forEach(b=>b.disabled=!ready);
   if(!ready)return;
   document.body.classList.add('ready');
+  const every=Calc.summary(regs,'');costs=every.costs;units1=new Map(every.products.map(p=>[p.key,p]));
   const s=Calc.summary(regs,period);
   money('fSpent',s.spent,tone(-s.spent));money('fSold',s.sold,tone(s.sold));money('fProfit',s.profit,tone(s.profit));$('hero').classList.toggle('loss',tone(s.profit)==='neg');$('hName').textContent=tone(s.profit)==='neg'?'Prejuízo':'Lucro';
   $('sSpent').textContent=`Compras ${eur(s.purchases)}, despesas ${eur(s.expenses)}`;
@@ -97,7 +102,8 @@ function tasks(op){
 // Encomendas: por entregar (todas), entregues e canceladas (do período à vista).
 function orderList(op){
   const gone=orders.filter(r=>r.state==='cancelada'&&String(r.cancelled).startsWith(period)),done=regs.filter(r=>r.type==='venda'&&r.date.startsWith(period)),sum=l=>l.reduce((s,r)=>s+r.total,0),rate=gone.length+done.length?Math.round(gone.length/(gone.length+done.length)*100):0;
-  $('oSum').innerHTML=`<div class="card"><small>Por entregar</small><strong>${op.count}</strong><small>${eur(op.value)}</small></div><div class="card"><small>Entregues</small><strong>${done.length}</strong><small>${eur(sum(done))}</small></div><div class="card"><small>Canceladas</small><strong class="${gone.length?'neg':''}">${gone.length}</strong><small>${gone.length?`${eur(sum(gone))}, ${rate}% do total`:'Nenhuma neste período'}</small></div>`;
+  const gsum=l=>{const g=l.map(gainOf);if(!l.length||g.includes(null))return'';const n=g.reduce((a,b)=>a+b,0);return `<small class="${tone(n)}">${tone(n)==='neg'?'Prejuízo':'Lucro'} ${eur(Math.abs(n))}</small>`};
+  $('oSum').innerHTML=`<div class="card"><small>Por entregar</small><strong>${op.count}</strong><small>${eur(op.value)}</small>${gsum(op.list)}</div><div class="card"><small>Entregues</small><strong>${done.length}</strong><small>${eur(sum(done))}</small>${gsum(done)}</div><div class="card"><small>Canceladas</small><strong class="${gone.length?'neg':''}">${gone.length}</strong><small>${gone.length?`${eur(sum(gone))}, ${rate}% do total`:'Nenhuma neste período'}</small></div>`;
   document.querySelectorAll('#oTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.otab===otab));
   const shown=orders.filter(r=>gone.includes(r)||r.refund==='falta');
   for(const [k,n] of [['abertas',op.count],['entregues',done.length],['canceladas',shown.length]]){const e=$('n-'+k);e.hidden=!n;e.textContent=n>99?'99+':n}
@@ -110,7 +116,7 @@ function orderList(op){
     const tags=otab==='abertas'?[r.due?tag(r.late?'bad':r.due===today()?'warn':'',r.late?'Atrasada, era '+short(r.due):r.due===today()?'Entregar hoje':'Entregar até '+short(r.due)):'',r.paid?tag('ok','Já pagou'):r.paid===false?tag('','Por pagar'):'',r.lack?tag('bad',`Faltam ${num(r.lack)} em stock`):'']
       :otab==='entregues'?[tag('','Vendida a '+short(r.date))]:[tag('bad',r.reason),tag('',(r.was==='venda'?'Venda cancelada a ':'Cancelada a ')+short(r.cancelled)),r.refund==='falta'?tag('warn','Falta devolver o dinheiro'):r.refund==='feito'?tag('ok','Dinheiro devolvido'):'',regs.some(x=>x.type==='perda'&&x.ref===r.id)?tag('bad','Produto perdido'):''];
     const inner=`<b>${esc(r.client||r.product)}</b><small>${r.client?esc(r.product)+', ':''}${num(r.qty)} × ${eur(r.total/r.qty)}</small>${r.contact?`<small>${esc(r.contact)}</small>`:''}${r.note||r.why?`<small>${esc([r.note,r.why].filter(Boolean).join('. '))}</small>`:''}`;
-    return `<div class="ord">${otab==='canceladas'?`<div class="om">${inner}</div>`:`<button type="button" class="om" data-edit="${esc(r.id)}" aria-label="Editar: ${esc(r.client||r.product)}">${inner}</button>`}<strong${otab==='canceladas'?' class="off"':''}>${eur(r.total)}</strong><div class="tags">${tags.join('')}</div>${can?`<div class="oa">${otab==='abertas'?act('void',r.id,'Cancelar','red')+act('done',r.id,'Entregue','main'):otab==='entregues'?act('void',r.id,'Cancelar venda','red')+act('undo',r.id,'Não entregue'):act('wipe',r.id,'Apagar','red')+act('reopen',r.id,'Repor')+(r.refund==='falta'?act('refund',r.id,'Já devolvi','main'):'')}</div>`:''}</div>`}).join('')
+    return `<div class="ord">${otab==='canceladas'?`<div class="om">${inner}</div>`:`<button type="button" class="om" data-edit="${esc(r.id)}" aria-label="Editar: ${esc(r.client||r.product)}">${inner}</button>`}<div class="amt"><strong${otab==='canceladas'?' class="off"':''}>${eur(r.total)}</strong>${otab==='canceladas'?'':gainTxt(r)}</div><div class="tags">${tags.join('')}</div>${can?`<div class="oa">${otab==='abertas'?act('void',r.id,'Cancelar','red')+act('done',r.id,'Entregue','main'):otab==='entregues'?act('void',r.id,'Cancelar venda','red')+act('undo',r.id,'Não entregue'):act('wipe',r.id,'Apagar','red')+act('reopen',r.id,'Repor')+(r.refund==='falta'?act('refund',r.id,'Já devolvi','main'):'')}</div>`:''}</div>`}).join('')
     ||`<div class="empty"><p>${q?'Nada encontrado.':otab==='abertas'?'Não tens encomendas por entregar.':otab==='entregues'?'Sem vendas neste período.':'Sem cancelamentos neste período.'}</p>${!q&&otab==='abertas'?'<button class="go" data-new="encomenda">Registar encomenda</button>':''}</div>`;
 }
 // Faz uma alteração a vários registos de uma vez, com verificação de stock e possibilidade de anular.
@@ -242,6 +248,7 @@ function live(){
   if(edit.type==='venda'){const p=Calc.summary(regs.filter(r=>r.id!==edit.id),$('date').value||today()).products.find(p=>p.key===Calc.key($('product').value));
     if(p&&p.stock>0){const c=p.stockValue/p.stock;gain=total-c*qty;m+=`. Custo ${eur(c)}, ${tone(gain)==='neg'?'prejuízo':'lucro'} ${eur(Math.abs(gain))}. Em stock: ${num(p.stock)}, ficam ${num(Math.max(0,Math.round((p.stock-qty)*1000)/1000))}`}
     if(host?.change&&!edit.id&&p&&priceOf(p.key)===null)m+='. Este preço fica guardado no produto'}
+  if(edit.type==='encomenda'){const c=costOf(Calc.key($('product').value));if(c!==null){gain=total-c*qty;m+=`. ${tone(gain)==='neg'?'Prejuízo':'Lucro'} previsto: ${eur(Math.abs(gain))}`}}
   if(edit.type!=='compra'){const k=Calc.key($('product').value),others=Calc.open([...regs,...orders].filter(r=>r.id!==edit.id),today()),held=others.reserved.get(k)||0,p=Calc.summary(regs.filter(r=>r.id!==edit.id),'').products.find(p=>p.key===k),free=Math.round(((p?.stock||0)-held)*1000)/1000;
     if(edit.type==='encomenda')m+=free>=qty?`. Stock livre: ${num(free)}, chega para esta encomenda`:`. Stock livre: ${num(Math.max(0,free))}. Tens de comprar mais ${num(Math.round((qty-Math.max(0,free))*1000)/1000)}`;
     else if(held&&free<qty)m+=`. Atenção: ${num(held)} ${held===1?'está reservado':'estão reservados'} para encomendas`}
@@ -286,14 +293,14 @@ function toast(m,back,name='Anular'){undo=back||null;$('tMsg').textContent=m;$('
 function preview(u){const b=$('pPic');b.replaceChildren();if(u){const i=new Image();i.alt='Foto do produto';i.src=u;b.append(i)}else b.textContent='Sem foto';$('pDel').hidden=!u}
 function pErr(m){$('pErr').textContent=m||'';$('pErr').hidden=!m}
 function openProduct(k){
-  const p=Calc.summary(regs,'9999').products.find(p=>p.key===k)||regs.filter(r=>r.type!=='despesa'&&Calc.key(r.product)===k).map(r=>({name:r.product}))[0];if(!p)return;
-  prod=k;shot=undefined;$('pName').value=p.name;$('pPrice').value=priceOf(k)===null?'':dec(priceOf(k));const mn=metas.get(k)?.min;$('pMin').value=Number.isFinite(mn)?String(mn).replace('.',','):'';pCalc();pErr();preview(null);
+  const p=Calc.summary(regs,'9999').products.find(p=>p.key===k)||[...regs,...orders].filter(r=>r.type!=='despesa'&&Calc.key(r.product)===k).map(r=>({name:r.product}))[0];if(!p)return;
+  prod=k;shot=undefined;$('pName').value=p.name;$('pPrice').value=priceOf(k)===null?'':dec(priceOf(k));const cs=metas.get(k)?.cost;$('pCost').value=Number.isFinite(cs)?dec(cs):'';const mn=metas.get(k)?.min;$('pMin').value=Number.isFinite(mn)?String(mn).replace('.',','):'';pCalc();pErr();preview(null);
   const f=metas.get(k)?.photo;if(f){$('pPic').textContent='A abrir a foto…';$('pDel').hidden=false;host.photos.get(f).then(u=>{if(prod===k&&shot===undefined)preview(u)},()=>{if(prod===k&&shot===undefined)$('pPic').textContent='Não foi possível abrir a foto'})}
   if(!$('pdlg').open)$('pdlg').showModal();$('pTitle').focus();
 }
 function pPrice(){const t=$('pPrice').value.trim();return t?Math.round(Calc.parseNum(t)*100):null}
 function pCalc(){
-  const p=Calc.summary(regs,'9999').products.find(p=>p.key===prod),v=pPrice(),f=p&&v!==null?Calc.forecast(p,v):null,b=$('pCalc');
+  const ct=$('pCost').value.trim(),cv=ct?Math.round(Calc.parseNum(ct)*100):undefined,p0=Calc.summary(regs,'').products.find(p=>p.key===prod),u=Calc.unitCost(p0,cv),p=u===null?null:{stock:0,stockValue:0,...p0,unitCost:u},v=pPrice(),f=p&&v!==null?Calc.forecast(p,v):null,b=$('pCalc');
   if(!f){const c=p&&Calc.forecast(p,0);b.className='';b.textContent=c?`Custo: ${eur(c.cost)} por unidade. Escreve o preço de venda para veres o lucro.`:'';b.hidden=!c;return}
   b.hidden=false;b.className=f.profit<0?'bad':'';
   b.innerHTML=`<span>Custo <b>${eur(f.cost)}</b></span><span>${f.profit<0?'Prejuízo':'Lucro'} por unidade <b class="${tone(f.profit)}">${eur(Math.abs(f.profit))}</b></span>${f.margin===null?'':`<span>Margem <b>${num(Math.round(f.margin*10)/10)}%</b></span>`}${p.stock>0?`<span>Se venderes os ${num(p.stock)} em stock <b class="${tone(f.all)}">${eur(f.all)}</b></span>`:''}`;
@@ -313,7 +320,7 @@ async function saveProduct(ev){
   ev.preventDefault();if(busy)return;
   const name=$('pName').value.trim().replace(/\s+/g,' '),k=Calc.key(name),from=prod,old=metas.get(from)?.photo;
   if(!name)return pErr('Escreve o nome do produto.');
-  const price=pPrice(),newPrice=price!==priceOf(from),mt=$('pMin').value.trim(),min=mt?Calc.parseNum(mt):null,newMin=min!==(metas.get(from)?.min??null);if(Number.isNaN(min))return pErr('Escreve uma quantidade válida para o aviso de stock.');if(Number.isNaN(price))return pErr('Escreve um preço válido, por exemplo 12,50.');
+  const price=pPrice(),newPrice=price!==priceOf(from),mt=$('pMin').value.trim(),min=mt?Calc.parseNum(mt):null,cx=$('pCost').value.trim(),cost=cx?Math.round(Calc.parseNum(cx)*100):null,newCost=cost!==(metas.get(from)?.cost??null),newMin=min!==(metas.get(from)?.min??null);if(Number.isNaN(cost))return pErr('Escreve um custo válido, por exemplo 2,25.');if(Number.isNaN(min))return pErr('Escreve uma quantidade válida para o aviso de stock.');if(Number.isNaN(price))return pErr('Escreve um preço válido, por exemplo 12,50.');
   busy=true;$('pSave').disabled=true;$('pSave').textContent='A guardar…';pErr();let added=null;
   try{
     if(shot)added=await host.photos.add(shot);
@@ -322,7 +329,7 @@ async function saveProduct(ev){
       if(k!==from&&all.some(r=>r.type!=='produto'&&Calc.key(r.product)===k))throw Object.assign(new Error(),{texto:`Já existe um produto chamado “${name}”.`});
       if(k!==from)for(const r of all)if(r.type==='produto'&&Calc.key(r.product)===k)m.delete(r.id);
       for(const r of all)if(Calc.key(r.product)===from)m.set(r.id,{...r,product:name});
-      if(shot!==undefined||newPrice||newMin)setMeta(m,name,{...(shot!==undefined&&{photo:added}),...(newPrice&&{price}),...(newMin&&{min})})
+      if(shot!==undefined||newPrice||newMin||newCost)setMeta(m,name,{...(shot!==undefined&&{photo:added}),...(newPrice&&{price}),...(newMin&&{min}),...(newCost&&{cost})})
     },'Alterar produto');
     if(shot!==undefined&&old)host.photos.remove(old);
     $('pdlg').close();toast('Produto guardado');
@@ -346,7 +353,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if(d.otab){otab=d.otab;$('oq').value='';if(location.hash!=='#encomendas')location.hash='encomendas';render()}
   else if(d.edit){const r=find(d.edit);if(r)openForm(r.type,r)}
   else if(d.sell){const p=Calc.summary(regs,'9999').products.find(p=>p.key===d.sell);if(p)openForm('venda',null,{product:p.name,qty:'1',mode:'un',value:'',date:today()})}
-  else if(d.prod){openProduct(d.prod);if(d.ask)$('pPrice').focus()}
+  else if(d.prod){openProduct(d.prod);if(d.ask)$('pPrice').focus();if(d.cost)$('pCost').focus()}
   else if(d.p){period=d.p;render();if(d.top)scrollTo({top:0,behavior:'smooth'})}});
 addEventListener('hashchange',show);show();
 document.querySelector('nav').addEventListener('click',e=>{const l=e.target.closest('a');if(l){e.preventDefault();const h=l.getAttribute('href');if(location.hash===h)scrollTo(0,0);else location.hash=h}});
@@ -360,7 +367,7 @@ for(const g of [$('dlg'),$('pdlg'),$('kdlg'),$('cdlg'),$('mdlg'),$('xdlg')])g.on
 $('gPlot').onpointerover=e=>{if(e.pointerType!=='mouse')return;const b=e.target.closest('[data-g]');gOver=b?+b.dataset.g:null;graph.show?.()};$('gPlot').onpointerleave=()=>{gOver=null;graph.show?.()};
 $('hEdit').onclick=openCash;$('mForm').onsubmit=saveCash;$('mCancel').onclick=()=>leave($('mdlg'));$('mVal').oninput=()=>$('mErr').hidden=true;
 for(const id of ['dlg','pdlg','mdlg','xdlg'])$(id).oncancel=e=>{if(e.target!==$(id))return;e.preventDefault();leave($(id))};$('pCancel').onclick=()=>leave($('pdlg'));$('pForm').onsubmit=saveProduct;
-$('pPrice').oninput=()=>{pErr();pCalc()};$('pCam').onchange=$('pFile').onchange=pick;$('pDel').onclick=()=>{shot=null;preview(null)};
+$('pCost').oninput=$('pPrice').oninput=()=>{pErr();pCalc()};$('pCam').onchange=$('pFile').onchange=pick;$('pDel').onclick=()=>{shot=null;preview(null)};
 $('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);
 $('mMes').onclick=()=>{if(period.length===4){const t=today();period=t.startsWith(period)?t.slice(0,7):period+'-12';render()}};
 $('mAno').onclick=()=>{period=period.slice(0,4);render()};

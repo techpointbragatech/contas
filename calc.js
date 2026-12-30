@@ -20,7 +20,7 @@ const Calc = (() => {
   // Só compras, vendas, despesas e perdas mexem nas contas. Encomendas, fichas de produto e caixa ficam de fora.
   const COUNT = { compra: 1, venda: 1, despesa: 1, perda: 1 };
   function summary(regs, period) {
-    const items = new Map(), short = [];
+    const items = new Map(), short = [], costs = new Map();
     let purchases = 0, expenses = 0, sold = 0, cogs = 0, lost = 0;
     for (const r of order(regs.filter(r => COUNT[r.type]))) {
       const p = String(r.date).slice(0, period.length);
@@ -37,6 +37,7 @@ const Calc = (() => {
       const c = used === i.units ? i.value : Math.round(i.value * used / i.units);
       if (q > used) short.push({ product: i.name, date: r.date, qty: (q - used) / 1000 });
       i.units -= used; i.value -= c;
+      costs.set(r.id, c);
       if (r.type === 'perda') { if (now) { lost += c; i.lost += c; } continue; }
       if (now) { sold += total; cogs += c; i.soldM += q; i.revenue += total; i.cost += c; }
     }
@@ -47,7 +48,7 @@ const Calc = (() => {
         soldQty: i.soldM / 1000, profit: i.revenue - i.cost - i.lost, stock: i.units / 1000, stockValue: i.value };
     }).sort((a, b) => b.profit - a.profit || a.name.localeCompare(b.name, 'pt'));
     return { purchases, expenses, spent: purchases + expenses, sold, cogs, lost, profit: sold - cogs - lost - expenses,
-      stockValue: products.reduce((s, p) => s + p.stockValue, 0), products, short };
+      stockValue: products.reduce((s, p) => s + p.stockValue, 0), products, short, costs };
   }
 
   // Unidades vendidas sem stock que as cubra, em todo o histórico.
@@ -118,6 +119,8 @@ const Calc = (() => {
     unlink(m, id); m.set(id, was === 'venda' ? { ...x, type: 'venda' } : { ...x, state: 'aberta', ...(refund === 'feito' && { paid: false }) });
   }
   function wipe(m, id) { unlink(m, id); m.delete(id); }
+  // Custo por unidade para prever o lucro: o do stock atual; sem stock, o que está na ficha; senão, o último conhecido.
+  const unitCost = (p, fixed) => p && p.stock > 0 ? p.stockValue / p.stock : Number.isFinite(fixed) ? fixed : p?.unitCost ?? null;
   // Encomendas por entregar, da mais urgente para a menos. lack = unidades sem stock depois de servir as anteriores.
   function open(regs, today) {
     const left = new Map(summary(regs, '').products.map(p => [p.key, mil(p.stock)])), reserved = new Map();
@@ -136,6 +139,6 @@ const Calc = (() => {
       r.type === 'despesa' ? '' : num((r.total / 100 / r.qty).toFixed(2)), num((r.total / 100).toFixed(2)), txt(r.client), r.type === 'encomenda' ? r.state === 'cancelada' ? txt('cancelada: ' + (r.reason || '')) : 'por entregar' : ''].join(';'));
     return '\ufeff' + ['Data;Tipo;Produto ou despesa;Quantidade;Valor por unidade;Total;Cliente;Estado', ...rows].join('\r\n') + '\r\n';
   }
-  return { key, parseNum, order, summary, missing, forecast, health, series, deliver, undeliver, cancel, reopen, wipe, open, toCSV };
+  return { key, parseNum, order, summary, missing, forecast, health, series, deliver, undeliver, cancel, reopen, wipe, open, unitCost, toCSV };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;
