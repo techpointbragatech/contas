@@ -88,7 +88,7 @@ dialog::backdrop{background:#0b0f1699}dialog[open]{animation:up .2s ease-out}@ke
 #kdlg .kinds{margin-top:16px}#kdlg .kind{padding:18px 6px}#kCancel{width:100%;min-height:48px;margin-top:12px}
 .tabs{margin-bottom:12px}.ksum{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.ksum .go{flex:none;padding:0 16px}
 #sum{margin:0;border-radius:8px;padding:12px 14px;background:var(--bg)}#sum.pos{background:var(--upbg)}#sum.neg{background:var(--redbg)}
-.cash{display:grid;gap:12px;align-content:start}.cash2{display:grid;grid-template-columns:1fr 1fr;gap:16px}#hTone.pos,#hTone.neg{font-weight:500}#hTone.pos{color:var(--up)}#hTone.neg{color:var(--red)}
+.cash{display:grid;gap:12px;align-content:start}.cash2{display:grid;grid-template-columns:1fr 1fr;gap:16px}#hWait{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 12px;border:0;border-radius:8px;background:var(--wash);color:var(--ink);text-align:left}#hWait[hidden]{display:none}#hWait b,#hWait small{display:block}#hWait span{flex:1 1 0;min-width:0}#hWait strong{flex:none;width:auto;margin:0;font-size:17px;white-space:nowrap}#hTone.pos,#hTone.neg{font-weight:500}#hTone.pos{color:var(--up)}#hTone.neg{color:var(--red)}
 summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:center;color:var(--link);text-decoration:underline;text-underline-offset:3px}#hSum{display:grid;gap:6px;margin-bottom:10px}#hSum span{display:flex;justify-content:space-between;gap:12px}
 #mList{margin:8px -16px 0}#mList button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;padding:9px 16px;border-radius:0}#mList button:focus-visible{outline-offset:-2px}#mList button:hover,#mList [aria-current]{background:var(--bg)}#months strong{display:inline;font-size:16px;margin:0;white-space:nowrap;letter-spacing:0}#mTotal{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:12px;margin-top:8px}
 #graph{--s1:light-dark(#0a8a5f,#3fae86);--s2:light-dark(#d4473a,#d14b3f);--s3:light-dark(#2f6fd0,#5b8fe0)}.s-sold{background:var(--s1)}.s-spent{background:var(--s2)}.s-profit{background:var(--s3)}
@@ -165,7 +165,7 @@ form input,form select{width:100%;min-height:48px;border:1px solid light-dark(#8
 <div class="card" id="sumT" hidden><h2>Compras e lucro</h2><small id="sumWhen"></small><table class="tb"><thead><tr><th scope="col"><span class="sr">Tipo</span></th><th scope="col">Nº</th><th scope="col">Valor</th><th scope="col">Lucro</th></tr></thead><tbody id="sumBody"></tbody></table><small>Lucro antes de portes e outras despesas. As encomendas por entregar aparecem todas, com o lucro previsto.</small></div>
 <div class="trio"><div class="card"><small>Gastei</small><strong id="fSpent">–</strong><small id="sSpent"></small></div><div class="card"><small>Vendi</small><strong id="fSold">–</strong><small id="sSold"></small></div><div class="card wide"><div><small>Stock por vender</small><strong id="fStock">–</strong></div><small>Ao preço de custo</small></div></div>
 <div class="kinds" id="reg" role="group" aria-label="Registar"></div>
-<div class="duo"><div class="card cash" id="cash" hidden><h2>Como está a loja</h2><div class="cash2"><div><small id="hTone"></small><strong id="hProfit"></strong><small>Desde o início</small></div><div><small>Podes investir até</small><strong id="hInv"></strong><small id="hWhy"></small></div></div>
+<div class="duo"><div class="card cash" id="cash" hidden><h2>Como está a loja</h2><div class="cash2"><div><small id="hTone"></small><strong id="hProfit"></strong><small>Desde o início</small></div><div><small>Disponível para investir</small><strong id="hInv"></strong><small id="hWhy"></small></div></div><button type="button" id="hWait" data-otab="entregues" hidden><span><b>Por receber</b><small id="hWaitN"></small></span><strong id="hWaitV"></strong></button>
 <details><summary>Ver a conta</summary><div id="hSum"></div><small>Não conta com impostos nem com o dinheiro que tiras para ti. Se o registares como despesa, já entra na conta.</small></details><button class="sell" id="hEdit" hidden></button></div>
 <div class="card" id="graph" hidden><h2>Vendas, gastos e lucro</h2><small id="gWhen" aria-live="polite"></small><div id="gLeg"></div><div id="gPlot"></div>
 <details><summary>Ver em tabela</summary><table id="gTable"></table></details></div>
@@ -222,6 +222,6 @@ form input,form select{width:100%;min-height:48px;border:1px solid light-dark(#8
 <dialog id="adlg" aria-labelledby="aT"><h2 id="aT"></h2><small id="aWhat"></small><div id="aList"></div><button type="button" id="aCancel">Fechar</button></dialog>
 <dialog id="cdlg" role="alertdialog" aria-labelledby="cT" aria-describedby="cMsg"><h2 id="cT"></h2><p id="cMsg"></p><div class="ask2"><button type="button" class="go" id="cNo"></button><button type="button" id="cYes"></button></div></dialog>
 <div id="toast" role="status" hidden><span id="tMsg"></span><button id="tBtn">Anular</button></div>
-<script charset="utf-8" src="calc.js?v=25"></script>
-<script charset="utf-8" src="store.js?v=25"></script>
-<script charset="utf-8" src="app.js?v=25"></script></body></html>
+<script charset="utf-8" src="calc.js?v=26"></script>
+<script charset="utf-8" src="store.js?v=26"></script>
+<script charset="utf-8" src="app.js?v=26"></script></body></html>

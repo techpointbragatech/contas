@@ -64,10 +64,13 @@ const Calc = (() => {
     return { cost, profit: price - cost, margin: price > 0 ? (price - cost) / price * 100 : null, all: Math.round(price * p.stock) - p.stockValue };
   }
 
-  // Situação da loja desde o início até hoje. cash = dinheiro que sobra: início + vendas - compras - despesas.
+  // Uma venda com link de envio só conta como dinheiro na mão quando o cliente a recebe. Sem link, conta logo.
+  const isPending = r => r.type === 'venda' && !!linkOf(r.track) && r.ship !== 'recebida';
+
+  // Situação da loja desde o início até hoje. waiting = vendas por receber; cash = dinheiro disponível: início + vendas - compras - despesas - por receber.
   function health(regs, start, today) {
-    const s = summary(regs.filter(r => r.date <= today), '');
-    return { profit: s.profit, sold: s.sold, spent: s.spent, stock: s.stockValue, cash: (start || 0) + s.sold - s.spent };
+    const past = regs.filter(r => r.date <= today), s = summary(past, ''), wait = past.filter(isPending), waiting = wait.reduce((n, r) => n + r.total, 0);
+    return { waiting, pending: wait.length, profit: s.profit, sold: s.sold, spent: s.spent, stock: s.stockValue, cash: (start || 0) + s.sold - s.spent - waiting };
   }
 
   // Vendas, gastos e lucro por semana (período '2026-12') ou por mês (período '2026').
@@ -172,6 +175,6 @@ const Calc = (() => {
       r.type === 'despesa' ? '' : num((r.total / 100 / r.qty).toFixed(2)), num((r.total / 100).toFixed(2)), txt(r.client), r.type === 'encomenda' ? r.state === 'cancelada' ? txt('cancelada: ' + (r.reason || '')) : 'por entregar' : r.type === 'perda' ? txt(r.reason || r.note || '') : r.type === 'compra' && r.note ? txt(r.note) : ''].join(';'));
     return '\ufeff' + ['Data;Tipo;Produto ou despesa;Quantidade;Valor por unidade;Total;Cliente;Estado', ...rows].join('\r\n') + '\r\n';
   }
-  return { key, parseNum, order, summary, missing, forecast, health, series, deliver, undeliver, cancel, reopen, wipe, takeOut, putBack, linkOf, ship, sentOn, transit, shipments, open, unitCost, toCSV };
+  return { key, parseNum, order, summary, missing, forecast, health, series, deliver, undeliver, cancel, reopen, wipe, takeOut, putBack, linkOf, isPending, ship, sentOn, transit, shipments, open, unitCost, toCSV };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;

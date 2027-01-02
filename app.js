@@ -212,11 +212,17 @@ const SHIP={enviada:['Enviada',''],caminho:['A caminho',''],levantar:['Pronta a 
 const dayTag=r=>{const d=Calc.transit(r,today());return d===null?'':`<em class="tag days">${d===0?'Enviada hoje':['levantar','problema'].includes(r.ship)?`Enviada há ${d} ${d===1?'dia':'dias'}`:`${d} ${d===1?'dia':'dias'} em trânsito`}</em>`};
 const shipTags=r=>{if(!Calc.linkOf(r.track))return'';const [n,c]=SHIP[r.ship]||SHIP.enviada;return `<em class="tag ${c}">${n}</em>${dayTag(r)}`};
 const shipBtn=(r,can)=>{const u=Calc.linkOf(r.track);return u?`<a class="sell" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Ver envio</a>`:can?`<button type="button" class="sell" data-ship="${esc(r.id)}">Juntar envio</button>`:''};
+// Marca o envio como recebido: o valor passa de "Por receber" para disponível.
+async function received(id){
+  const r=find(id);if(!r||busy)return;busy=true;
+  try{toast(`Recebida. Mais ${eur(r.total)} disponíveis`,await run(m=>Calc.ship(m,id,r.track,'recebida',today()),'Envio recebido'))}
+  catch(e){toast(saveErr(e))}finally{busy=false}
+}
 // Ações menos usadas de uma encomenda ou venda, numa janela à parte.
 function openMore(id){
   const r=find(id);if(!r)return;const sale=r.type==='venda',b=(d,x,c='')=>`<button type="button" class="sell ${c}" ${d}>${x}</button>`,i=esc(id);
   $('aT').textContent=r.client||r.product;$('aWhat').textContent=`${num(r.qty)} × ${r.product}, ${eur(r.total)}`;
-  $('aList').innerHTML=b(`data-edit="${i}"`,sale?'Editar venda':'Editar encomenda')+(r.track&&!sale?b(`data-ship="${i}"`,'Mudar estado do envio'):'')+(sale?b(`data-act="undo" data-id="${i}"`,'Ainda não foi entregue'):'')+b(`data-act="void" data-id="${i}"`,sale?'Cancelar venda':'Cancelar encomenda','red');
+  $('aList').innerHTML=b(`data-edit="${i}"`,sale?'Editar venda':'Editar encomenda')+(r.track&&!sale?b(`data-ship="${i}"`,'Mudar estado do envio'):'')+(Calc.isPending(r)?b(`data-got="${i}"`,'Cliente já recebeu'):'')+(sale?b(`data-act="undo" data-id="${i}"`,'Ainda não foi entregue'):'')+b(`data-act="void" data-id="${i}"`,sale?'Cancelar venda':'Cancelar encomenda','red');
   $('adlg').showModal();
 }
 let sending=null;
@@ -269,8 +275,9 @@ function cashCard(){
   $('hTone').textContent=t==='pos'?'Estás com lucro':t==='neg'?'Estás com prejuízo':'Sem lucro nem prejuízo';$('hTone').className=t;
   $('hProfit').textContent=eur(Math.abs(h.profit));$('hProfit').className=t;
   $('hInv').textContent=eur(Math.max(0,h.cash));$('hInv').className=can?'pos':'neg';
-  $('hWhy').textContent=can?'É o dinheiro que sobra depois de pagares as compras e as despesas.':h.cash===0?'As vendas pagaram o que gastaste, mas ainda não sobra dinheiro.':`Ainda te faltam ${eur(-h.cash)} em vendas para recuperares o que gastaste.`;
-  $('hSum').innerHTML=(caixa===null?'':`<span>Dinheiro no início <b>${eur(caixa)}</b></span>`)+`<span>Vendas <b>${h.sold?'+':''}${eur(h.sold)}</b></span><span>Compras e despesas <b>${h.spent?'−':''}${eur(h.spent)}</b></span>`+(h.stock?`<span>Parado em stock <b>${eur(h.stock)}</b></span>`:'');
+  $('hWait').hidden=!h.waiting;$('hWaitV').textContent=eur(h.waiting);$('hWaitN').textContent=h.pending===1?'1 envio a caminho':h.pending+' envios a caminho';
+  $('hWhy').textContent=can?h.waiting?'Já sem o que está por receber.':'É o dinheiro que sobra depois de pagares as compras e as despesas.':h.waiting&&h.cash+h.waiting>0?'Neste momento o dinheiro está todo por receber.':h.cash+h.waiting===0?'As vendas pagaram o que gastaste, mas ainda não sobra dinheiro.':`Ainda te faltam ${eur(-h.cash-h.waiting)} em vendas para recuperares o que gastaste.`;
+  $('hSum').innerHTML=(caixa===null?'':`<span>Dinheiro no início <b>${eur(caixa)}</b></span>`)+`<span>Vendas <b>${h.sold?'+':''}${eur(h.sold)}</b></span><span>Compras e despesas <b>${h.spent?'−':''}${eur(h.spent)}</b></span>`+(h.waiting?`<span>Por receber <b>−${eur(h.waiting)}</b></span>`:'')+(h.stock?`<span>Parado em stock <b>${eur(h.stock)}</b></span>`:'');
   $('hEdit').hidden=!host?.change;$('hEdit').textContent=caixa===null?'Pôr o dinheiro com que comecei':'Mudar o dinheiro do início';
 }
 function openCash(){$('mVal').value=caixa===null?'':dec(caixa);$('mErr').hidden=true;$('mdlg').showModal();if(!matchMedia('(pointer:coarse)').matches)$('mVal').focus()}
@@ -447,6 +454,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if(d.step)step(+d.step);
   else if(d.mode)setMode(d.mode);
   else if(d.more)openMore(d.more);
+  else if(d.got)received(d.got);
   else if(d.ship)openShip(d.ship);
   else if(d.take)openTake(d.take);
   else if(d.out)putBack(d.out);
