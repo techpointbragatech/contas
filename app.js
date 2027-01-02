@@ -128,9 +128,9 @@ function orderList(op){
   const tag=(c,x)=>`<em class="tag ${c}">${esc(x)}</em>`,act=(d,id,x,c='')=>`<button type="button" class="sell ${c}" data-act="${d}" data-id="${esc(id)}">${x}</button>`;
   const row=r=>{
     const tags=otab==='abertas'?[r.due?tag(r.late?'bad':r.due===today()?'warn':'',r.late?'Atrasada, era '+short(r.due):r.due===today()?'Entregar hoje':'Entregar até '+short(r.due)):'',r.paid?tag('ok','Já pagou'):r.paid===false?tag('','Por pagar'):'',r.lack?tag('bad',`Faltam ${num(r.lack)} em stock`):'']
-      :otab==='entregues'?[tag('','Vendida a '+short(r.date))]:[tag('bad',r.reason),tag('',(r.was==='venda'?'Venda cancelada a ':'Cancelada a ')+short(r.cancelled)),r.refund==='falta'?tag('warn','Falta devolver o dinheiro'):r.refund==='feito'?tag('ok','Dinheiro devolvido'):'',regs.some(x=>x.type==='perda'&&x.ref===r.id)?tag('bad','Produto perdido'):''];
+      :otab==='entregues'?[tag('plain','Vendida a '+short(r.date))]:[tag('bad',r.reason),tag('',(r.was==='venda'?'Venda cancelada a ':'Cancelada a ')+short(r.cancelled)),r.refund==='falta'?tag('warn','Falta devolver o dinheiro'):r.refund==='feito'?tag('ok','Dinheiro devolvido'):'',regs.some(x=>x.type==='perda'&&x.ref===r.id)?tag('bad','Produto perdido'):''];
     const inner=`<b>${esc(r.client||r.product)}</b><small>${r.client?esc(r.product)+', ':''}${num(r.qty)} × ${eur(r.total/r.qty)}</small>${r.contact?`<small>${esc(r.contact)}</small>`:''}${r.note||r.why?`<small>${esc([r.note,r.why].filter(Boolean).join('. '))}</small>`:''}`;
-    return `<div class="ord">${otab==='canceladas'?`<div class="om">${inner}</div>`:`<button type="button" class="om" data-edit="${esc(r.id)}" aria-label="Editar: ${esc(r.client||r.product)}">${inner}</button>`}<div class="amt"><strong${otab==='canceladas'?' class="off"':''}>${eur(r.total)}</strong>${otab==='canceladas'?'':gainTxt(r)}</div><div class="tags">${tags.join('')}${otab==='canceladas'?'':shipTags(r,can)}</div>${can?`<div class="oa">${otab==='abertas'?act('void',r.id,'Cancelar','red')+act('done',r.id,'Entregue','main'):otab==='entregues'?act('void',r.id,'Cancelar venda','red')+act('undo',r.id,'Não entregue'):act('wipe',r.id,'Apagar','red')+act('reopen',r.id,'Repor')+(r.refund==='falta'?act('refund',r.id,'Já devolvi','main'):'')}</div>`:''}</div>`};
+    return `<div class="ord">${otab==='canceladas'?`<div class="om">${inner}</div>`:`<button type="button" class="om" data-edit="${esc(r.id)}" aria-label="Editar: ${esc(r.client||r.product)}">${inner}</button>`}<div class="amt"><strong${otab==='canceladas'?' class="off"':''}>${eur(r.total)}</strong>${otab==='canceladas'?'':gainTxt(r)}</div><div class="tags">${tags.join('')}${otab==='canceladas'?'':shipTags(r)}</div>${can||r.track?`<div class="oa">${otab!=='canceladas'?(can&&otab==='abertas'?act('done',r.id,'Entregue','main'):'')+shipBtn(r,can)+(can&&otab==='entregues'&&r.track?`<button type="button" class="sell" data-ship="${esc(r.id)}">Mudar estado</button>`:'')+(can?`<button type="button" class="sell dots" data-more="${esc(r.id)}" aria-label="Mais opções: ${esc(r.client||r.product)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>`:''):!can?'':act('wipe',r.id,'Apagar','red')+act('reopen',r.id,'Repor')+(r.refund==='falta'?act('refund',r.id,'Já devolvi','main'):'')}</div>`:''}</div>`};
   // Envios de outros meses que ainda não chegaram, do mais demorado para o mais recente.
   const far=otab==='entregues'?regs.filter(r=>r.type==='venda'&&!r.date.startsWith(period)&&Calc.transit(r,today())!==null).filter(hit).sort((a,b)=>Calc.sentOn(a).localeCompare(Calc.sentOn(b))):[];
   $('oList').innerHTML=l.map(row).join('')+(far.length?`<h3 class="far">Ainda em trânsito, de outros meses (${far.length})</h3>`+far.map(row).join(''):'')
@@ -210,8 +210,15 @@ async function putBack(id){
 // Envio: link de seguimento e último estado visto.
 const SHIP={enviada:['Enviada',''],caminho:['A caminho',''],levantar:['Pronta a levantar','warn'],recebida:['Recebida pelo cliente','ok'],problema:['Problema no envio','bad']};
 const dayTag=r=>{const d=Calc.transit(r,today());return d===null?'':`<em class="tag days">${d===0?'Enviada hoje':['levantar','problema'].includes(r.ship)?`Enviada há ${d} ${d===1?'dia':'dias'}`:`${d} ${d===1?'dia':'dias'} em trânsito`}</em>`};
-const shipTags=(r,can)=>{const u=Calc.linkOf(r.track),[n,c]=SHIP[r.ship]||SHIP.enviada;
-  return u?`<button type="button" class="tag tagb ${c}" data-ship="${esc(r.id)}" ${can?'':'disabled'} aria-label="Mudar estado do envio: ${n}">${n}</button>${dayTag(r)}<a class="tag tagb" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Ver envio</a>`:can?`<button type="button" class="tag tagb add" data-ship="${esc(r.id)}">Juntar envio</button>`:''};
+const shipTags=r=>{if(!Calc.linkOf(r.track))return'';const [n,c]=SHIP[r.ship]||SHIP.enviada;return `<em class="tag ${c}">${n}</em>${dayTag(r)}`};
+const shipBtn=(r,can)=>{const u=Calc.linkOf(r.track);return u?`<a class="sell" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Ver envio</a>`:can?`<button type="button" class="sell" data-ship="${esc(r.id)}">Juntar envio</button>`:''};
+// Ações menos usadas de uma encomenda ou venda, numa janela à parte.
+function openMore(id){
+  const r=find(id);if(!r)return;const sale=r.type==='venda',b=(d,x,c='')=>`<button type="button" class="sell ${c}" ${d}>${x}</button>`,i=esc(id);
+  $('aT').textContent=r.client||r.product;$('aWhat').textContent=`${num(r.qty)} × ${r.product}, ${eur(r.total)}`;
+  $('aList').innerHTML=b(`data-edit="${i}"`,sale?'Editar venda':'Editar encomenda')+(r.track&&!sale?b(`data-ship="${i}"`,'Mudar estado do envio'):'')+(sale?b(`data-act="undo" data-id="${i}"`,'Ainda não foi entregue'):'')+b(`data-act="void" data-id="${i}"`,sale?'Cancelar venda':'Cancelar encomenda','red');
+  $('adlg').showModal();
+}
 let sending=null;
 function openShip(id){
   const r=find(id);if(!r||busy||!host?.change)return;sending=r;
@@ -431,7 +438,7 @@ let pending=null;
 function restore(d){if(d?.period)period=d.period;pending=d?.edit?d:null;tryRestore();render()}
 function tryRestore(){if(!pending||!ready)return;const p=pending,r=find(p.edit.id);pending=null;if(p.edit.id&&!r)return;openForm(p.edit.type,r,p.fields);dateTouched=p.dateTouched}
 
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;if($('aList').contains(b))$('adlg').close();
   if(b.id==='plus')$('kdlg').showModal();
   else if(d.new){$('kdlg').close();openForm(d.new)}
   else if(d.g){const i=+d.g;gOver=null;gPick=gPick?.i===i?null:{p:period,i};graph.show()}
@@ -439,6 +446,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if(d.pick!==undefined)choose(d.pick);
   else if(d.step)step(+d.step);
   else if(d.mode)setMode(d.mode);
+  else if(d.more)openMore(d.more);
   else if(d.ship)openShip(d.ship);
   else if(d.take)openTake(d.take);
   else if(d.out)putBack(d.out);
@@ -455,12 +463,13 @@ $('del').onclick=()=>del(edit.id);$('void').onclick=()=>{const r=find(edit.id);i
 $('wForm').onsubmit=saveTake;$('wForm').oninput=()=>{$('wErr').hidden=true;takeSum()};$('wCancel').onclick=()=>leave($('wdlg'));
 $('sForm').onsubmit=saveShip;$('sLink').oninput=()=>{$('sErr').hidden=true;shipLink()};$('sCancel').onclick=()=>leave($('sdlg'));
 $('sPaste').onclick=async()=>{try{const t=await navigator.clipboard.readText();$('sLink').value=Calc.linkOf(t)||t.trim();$('sErr').hidden=true;shipLink()}catch{$('sLink').focus()}};
+$('aCancel').onclick=()=>$('adlg').close();
 $('kCancel').onclick=()=>$('kdlg').close();
 $('cYes').onclick=()=>reply(true);$('cNo').onclick=()=>reply(false);$('cdlg').onclose=()=>{if(!$('cdlg').open)reply(false)};
 // O browser pode fechar uma janela com Escape sem avisar; aqui passa sempre pela pergunta.
 addEventListener('keydown',e=>{if(e.key!=='Escape'||e.isComposing)return;const g=$('cdlg').open?null:[$('dlg'),$('pdlg'),$('mdlg'),$('xdlg'),$('wdlg'),$('sdlg')].find(x=>x.open);if($('cdlg').open){e.preventDefault();reply(false)}else if(g){e.preventDefault();leave(g)}},true);
 addEventListener('beforeunload',e=>{if(($('dlg').open||$('pdlg').open||$('mdlg').open||$('xdlg').open||$('wdlg').open||$('sdlg').open)&&!document.body.dataset.leave)e.preventDefault()});
-for(const g of [$('dlg'),$('pdlg'),$('kdlg'),$('cdlg'),$('mdlg'),$('xdlg'),$('wdlg'),$('sdlg')])g.onclick=e=>{if(e.target===g&&!busy){const r=g.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right){if(g!==$('kdlg')&&g!==$('cdlg'))leave(g);else g.close()}}};
+for(const g of [$('adlg'),$('dlg'),$('pdlg'),$('kdlg'),$('cdlg'),$('mdlg'),$('xdlg'),$('wdlg'),$('sdlg')])g.onclick=e=>{if(e.target===g&&!busy){const r=g.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right){if(![$('kdlg'),$('cdlg'),$('adlg')].includes(g))leave(g);else g.close()}}};
 $('gPlot').onpointerover=e=>{if(e.pointerType!=='mouse')return;const b=e.target.closest('[data-g]');gOver=b?+b.dataset.g:null;graph.show?.()};$('gPlot').onpointerleave=()=>{gOver=null;graph.show?.()};
 $('hEdit').onclick=openCash;$('mForm').onsubmit=saveCash;$('mCancel').onclick=()=>leave($('mdlg'));$('mVal').oninput=()=>$('mErr').hidden=true;
 for(const id of ['dlg','pdlg','mdlg','xdlg','wdlg','sdlg'])$(id).oncancel=e=>{if(e.target!==$(id))return;e.preventDefault();leave($(id))};$('pCancel').onclick=()=>leave($('pdlg'));$('pForm').onsubmit=saveProduct;
