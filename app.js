@@ -98,6 +98,10 @@ function tasks(op){
     if(need.has(p.key))continue;const free=Math.round((p.stock-(op.reserved.get(p.key)||0))*1000)/1000,min=metas.get(p.key)?.min;
     if(Number.isFinite(min)?free<=min:free<=0&&regs.some(r=>r.type==='venda'&&r.date>=since&&Calc.key(r.product)===p.key))T.push(['',free>0?`${p.name}: só ${free===1?'resta 1':'restam '+num(free)}`:`${p.name}: sem stock livre`,'Está na altura de comprar mais',`data-prod="${esc(p.key)}"`]);
   }
+  const ships=Calc.shipments([...regs,...orders],t);
+  for(const r of ships.slice(0,3)){const w=r.client||r.product,d=r.days===0?'hoje':r.days===1?'ontem':`há ${r.days} dias`;
+    T.push(r.ship==='problema'?['bad','Problema no envio',`${w}, visto ${d}`,`data-ship="${esc(r.id)}"`]:r.ship==='levantar'?['','Pronta a levantar',`${w}, visto ${d}`,`data-ship="${esc(r.id)}"`]:['','Ver novidades do envio',`${w}, sem ver ${d}`,`data-ship="${esc(r.id)}"`])}
+  if(ships.length>3)T.push(['',`Mais ${ships.length-3} ${ships.length===4?'envio':'envios'} para ver`,'Abrir o próximo',`data-ship="${esc(ships[3].id)}"`]);
   $('todo').hidden=!T.length;$('todoL').innerHTML=T.map(([c,a,b,d])=>`<button type="button" ${d}><i class="dot ${c}" aria-hidden="true"></i><span><b>${esc(a)}</b><small>${esc(b)}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`).join('');
   $('badge').hidden=!op.count;$('badge').textContent=op.count;
 }
@@ -126,7 +130,7 @@ function orderList(op){
     const tags=otab==='abertas'?[r.due?tag(r.late?'bad':r.due===today()?'warn':'',r.late?'Atrasada, era '+short(r.due):r.due===today()?'Entregar hoje':'Entregar até '+short(r.due)):'',r.paid?tag('ok','Já pagou'):r.paid===false?tag('','Por pagar'):'',r.lack?tag('bad',`Faltam ${num(r.lack)} em stock`):'']
       :otab==='entregues'?[tag('','Vendida a '+short(r.date))]:[tag('bad',r.reason),tag('',(r.was==='venda'?'Venda cancelada a ':'Cancelada a ')+short(r.cancelled)),r.refund==='falta'?tag('warn','Falta devolver o dinheiro'):r.refund==='feito'?tag('ok','Dinheiro devolvido'):'',regs.some(x=>x.type==='perda'&&x.ref===r.id)?tag('bad','Produto perdido'):''];
     const inner=`<b>${esc(r.client||r.product)}</b><small>${r.client?esc(r.product)+', ':''}${num(r.qty)} × ${eur(r.total/r.qty)}</small>${r.contact?`<small>${esc(r.contact)}</small>`:''}${r.note||r.why?`<small>${esc([r.note,r.why].filter(Boolean).join('. '))}</small>`:''}`;
-    return `<div class="ord">${otab==='canceladas'?`<div class="om">${inner}</div>`:`<button type="button" class="om" data-edit="${esc(r.id)}" aria-label="Editar: ${esc(r.client||r.product)}">${inner}</button>`}<div class="amt"><strong${otab==='canceladas'?' class="off"':''}>${eur(r.total)}</strong>${otab==='canceladas'?'':gainTxt(r)}</div><div class="tags">${tags.join('')}</div>${can?`<div class="oa">${otab==='abertas'?act('void',r.id,'Cancelar','red')+act('done',r.id,'Entregue','main'):otab==='entregues'?act('void',r.id,'Cancelar venda','red')+act('undo',r.id,'Não entregue'):act('wipe',r.id,'Apagar','red')+act('reopen',r.id,'Repor')+(r.refund==='falta'?act('refund',r.id,'Já devolvi','main'):'')}</div>`:''}</div>`}).join('')
+    return `<div class="ord">${otab==='canceladas'?`<div class="om">${inner}</div>`:`<button type="button" class="om" data-edit="${esc(r.id)}" aria-label="Editar: ${esc(r.client||r.product)}">${inner}</button>`}<div class="amt"><strong${otab==='canceladas'?' class="off"':''}>${eur(r.total)}</strong>${otab==='canceladas'?'':gainTxt(r)}</div><div class="tags">${tags.join('')}${otab==='canceladas'?'':shipTags(r,can)}</div>${can?`<div class="oa">${otab==='abertas'?act('void',r.id,'Cancelar','red')+act('done',r.id,'Entregue','main'):otab==='entregues'?act('void',r.id,'Cancelar venda','red')+act('undo',r.id,'Não entregue'):act('wipe',r.id,'Apagar','red')+act('reopen',r.id,'Repor')+(r.refund==='falta'?act('refund',r.id,'Já devolvi','main'):'')}</div>`:''}</div>`}).join('')
     ||`<div class="empty"><p>${q?'Nada encontrado.':otab==='abertas'?'Não tens encomendas por entregar.':otab==='entregues'?'Sem vendas neste período.':'Sem cancelamentos neste período.'}</p>${!q&&otab==='abertas'?'<button class="go" data-new="encomenda">Registar encomenda</button>':''}</div>`;
 }
 // Faz uma alteração a vários registos de uma vez, com verificação de stock e possibilidade de anular.
@@ -199,6 +203,24 @@ async function putBack(id){
   if(r.ref){otab='canceladas';location.hash='encomendas';render();return toast('Esta saída vem de uma venda cancelada. Repõe a venda aqui para a anular.')}
   if(!await ask('Repor no stock?',`${num(r.qty)} × ${r.product}, ${whyOut(r)}${r.reason&&r.note?` (${r.note})`:''}. ${r.qty===1?'Volta':'Voltam'} ao stock e ${eur(costs.get(id)||0)} deixam de contar como prejuízo.`,'Repor no stock','Deixar como está')||busy)return;
   busy=true;try{toast('Reposto no stock',await run(m=>Calc.putBack(m,id),'Repor no stock'))}catch(e){toast(saveErr(e))}finally{busy=false}
+}
+// Envio: link de seguimento e último estado visto.
+const SHIP={enviada:['Enviada',''],caminho:['A caminho',''],levantar:['Pronta a levantar','warn'],recebida:['Recebida pelo cliente','ok'],problema:['Problema no envio','bad']};
+const shipTags=(r,can)=>{const u=Calc.linkOf(r.track),[n,c]=SHIP[r.ship]||SHIP.enviada;
+  return u?`<button type="button" class="tag tagb ${c}" data-ship="${esc(r.id)}" ${can?'':'disabled'} aria-label="Mudar estado do envio: ${n}">${n}</button><a class="tag tagb" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Ver envio</a>`:can?`<button type="button" class="tag tagb add" data-ship="${esc(r.id)}">Juntar envio</button>`:''};
+let sending=null;
+function openShip(id){
+  const r=find(id);if(!r||busy||!host?.change)return;sending=r;
+  $('sWhat').textContent=`${r.client?r.client+', ':''}${num(r.qty)} × ${r.product}`;$('sLink').value=r.track||'';$('sState').value=SHIP[r.ship]?r.ship:'enviada';$('sErr').hidden=true;$('sPaste').hidden=!navigator.clipboard?.readText;
+  shipLink();$('sdlg').showModal();$('sdlg').scrollTop=0;$('sT').focus();
+}
+function shipLink(){const u=Calc.linkOf($('sLink').value);$('sOpen').hidden=!u;if(u){$('sOpen').href=u;$('sOpen').textContent='Abrir '+new URL(u).hostname.replace(/^www\./,'')}else $('sOpen').removeAttribute('href')}
+async function saveShip(ev){
+  ev.preventDefault();if(busy)return;const r=sending,t=$('sLink').value.trim(),u=Calc.linkOf(t),bad=m=>{$('sErr').textContent=m;$('sErr').hidden=false;$('sLink').focus()};
+  if(!u&&(t||!r.track))return bad('Cola o link completo, a começar por https://');
+  busy=true;$('sSave').disabled=true;
+  try{const back=await run(m=>Calc.ship(m,r.id,u,$('sState').value,today()),u?'Guardar envio':'Tirar envio');$('sdlg').close();toast(u?'Envio guardado':'Envio retirado',back)}
+  catch(e){bad(saveErr(e))}finally{busy=false;$('sSave').disabled=false}
 }
 // Gráfico de vendas, gastos e lucro. Tocar numa coluna mostra os valores dessa semana ou mês na legenda.
 const SER=[['sold','Vendas'],['spent','Gastos'],['profit','Lucro']];
@@ -412,6 +434,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if(d.pick!==undefined)choose(d.pick);
   else if(d.step)step(+d.step);
   else if(d.mode)setMode(d.mode);
+  else if(d.ship)openShip(d.ship);
   else if(d.take)openTake(d.take);
   else if(d.out)putBack(d.out);
   else if(d.goto)location.hash=d.goto;
@@ -425,15 +448,17 @@ addEventListener('hashchange',show);show();
 document.querySelector('nav').addEventListener('click',e=>{const l=e.target.closest('a');if(l){e.preventDefault();const h=l.getAttribute('href');if(location.hash===h)scrollTo(0,0);else location.hash=h}});
 $('del').onclick=()=>del(edit.id);$('void').onclick=()=>{const r=find(edit.id);if(r&&!busy)openVoid(r)};$('xForm').onsubmit=saveVoid;$('xForm').oninput=()=>{$('xErr').hidden=true;voidSum()};$('xCancel').onclick=()=>leave($('xdlg'));$('oq').oninput=render;$('qp').oninput=render;
 $('wForm').onsubmit=saveTake;$('wForm').oninput=()=>{$('wErr').hidden=true;takeSum()};$('wCancel').onclick=()=>leave($('wdlg'));
+$('sForm').onsubmit=saveShip;$('sLink').oninput=()=>{$('sErr').hidden=true;shipLink()};$('sCancel').onclick=()=>leave($('sdlg'));
+$('sPaste').onclick=async()=>{try{const t=await navigator.clipboard.readText();$('sLink').value=Calc.linkOf(t)||t.trim();$('sErr').hidden=true;shipLink()}catch{$('sLink').focus()}};
 $('kCancel').onclick=()=>$('kdlg').close();
 $('cYes').onclick=()=>reply(true);$('cNo').onclick=()=>reply(false);$('cdlg').onclose=()=>{if(!$('cdlg').open)reply(false)};
 // O browser pode fechar uma janela com Escape sem avisar; aqui passa sempre pela pergunta.
-addEventListener('keydown',e=>{if(e.key!=='Escape'||e.isComposing)return;const g=$('cdlg').open?null:[$('dlg'),$('pdlg'),$('mdlg'),$('xdlg'),$('wdlg')].find(x=>x.open);if($('cdlg').open){e.preventDefault();reply(false)}else if(g){e.preventDefault();leave(g)}},true);
-addEventListener('beforeunload',e=>{if(($('dlg').open||$('pdlg').open||$('mdlg').open||$('xdlg').open||$('wdlg').open)&&!document.body.dataset.leave)e.preventDefault()});
-for(const g of [$('dlg'),$('pdlg'),$('kdlg'),$('cdlg'),$('mdlg'),$('xdlg'),$('wdlg')])g.onclick=e=>{if(e.target===g&&!busy){const r=g.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right){if(g!==$('kdlg')&&g!==$('cdlg'))leave(g);else g.close()}}};
+addEventListener('keydown',e=>{if(e.key!=='Escape'||e.isComposing)return;const g=$('cdlg').open?null:[$('dlg'),$('pdlg'),$('mdlg'),$('xdlg'),$('wdlg'),$('sdlg')].find(x=>x.open);if($('cdlg').open){e.preventDefault();reply(false)}else if(g){e.preventDefault();leave(g)}},true);
+addEventListener('beforeunload',e=>{if(($('dlg').open||$('pdlg').open||$('mdlg').open||$('xdlg').open||$('wdlg').open||$('sdlg').open)&&!document.body.dataset.leave)e.preventDefault()});
+for(const g of [$('dlg'),$('pdlg'),$('kdlg'),$('cdlg'),$('mdlg'),$('xdlg'),$('wdlg'),$('sdlg')])g.onclick=e=>{if(e.target===g&&!busy){const r=g.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right){if(g!==$('kdlg')&&g!==$('cdlg'))leave(g);else g.close()}}};
 $('gPlot').onpointerover=e=>{if(e.pointerType!=='mouse')return;const b=e.target.closest('[data-g]');gOver=b?+b.dataset.g:null;graph.show?.()};$('gPlot').onpointerleave=()=>{gOver=null;graph.show?.()};
 $('hEdit').onclick=openCash;$('mForm').onsubmit=saveCash;$('mCancel').onclick=()=>leave($('mdlg'));$('mVal').oninput=()=>$('mErr').hidden=true;
-for(const id of ['dlg','pdlg','mdlg','xdlg','wdlg'])$(id).oncancel=e=>{if(e.target!==$(id))return;e.preventDefault();leave($(id))};$('pCancel').onclick=()=>leave($('pdlg'));$('pForm').onsubmit=saveProduct;
+for(const id of ['dlg','pdlg','mdlg','xdlg','wdlg','sdlg'])$(id).oncancel=e=>{if(e.target!==$(id))return;e.preventDefault();leave($(id))};$('pCancel').onclick=()=>leave($('pdlg'));$('pForm').onsubmit=saveProduct;
 $('pCost').oninput=$('pPrice').oninput=()=>{pErr();pCalc()};$('pCam').onchange=$('pFile').onchange=pick;$('pDel').onclick=()=>{shot=null;preview(null)};
 $('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);
 $('mMes').onclick=()=>{if(period.length===4){const t=today();period=t.startsWith(period)?t.slice(0,7):period+'-12';render()}};

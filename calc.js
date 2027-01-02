@@ -130,6 +130,22 @@ const Calc = (() => {
     const r = m.get(id); if (r?.type !== 'perda' || r.ref) stop('Esta saída já mudou noutro aparelho.');
     m.delete(id);
   }
+  // Primeiro endereço http(s) dentro de um texto colado. null se não houver nenhum válido.
+  function linkOf(text) {
+    const s = /https?:\/\/[^\s<>"']+/i.exec(String(text ?? ''))?.[0].replace(/[.,;)\]]+$/, '');
+    try { const u = new URL(s); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') && !u.username ? u.href : null; } catch { return null; }
+  }
+  // Envio de uma encomenda ou venda. link null = tirar o envio. shipAt = último dia em que o estado foi visto.
+  function ship(m, id, link, state, date) {
+    const r = m.get(id); if (!isOpen(r) && r?.type !== 'venda') stop('Este registo já mudou noutro aparelho.');
+    const { track, ship, shipAt, ...x } = r; m.set(id, link ? { ...x, track: link, ship: state, shipAt: date } : x);
+  }
+  // Envios a seguir: problemas e levantamentos primeiro, depois os que estão há 2 dias ou mais sem ser vistos.
+  function shipments(regs, today) {
+    const rank = { problema: 0, levantar: 1 };
+    return regs.filter(r => r.track && r.ship !== 'recebida' && (isOpen(r) || r.type === 'venda')).map(r => ({ ...r, days: Math.round((Date.parse(today) - Date.parse(r.shipAt)) / 864e5) || 0 }))
+      .filter(r => r.ship in rank || r.days >= 2).sort((a, b) => (rank[a.ship] ?? 2) - (rank[b.ship] ?? 2) || b.days - a.days);
+  }
   // Custo por unidade para prever o lucro: o do stock atual; sem stock, o que está na ficha; senão, o último conhecido.
   const unitCost = (p, fixed) => p && p.stock > 0 ? p.stockValue / p.stock : Number.isFinite(fixed) ? fixed : p?.unitCost ?? null;
   // Encomendas por entregar, da mais urgente para a menos. lack = unidades sem stock depois de servir as anteriores.
@@ -150,6 +166,6 @@ const Calc = (() => {
       r.type === 'despesa' ? '' : num((r.total / 100 / r.qty).toFixed(2)), num((r.total / 100).toFixed(2)), txt(r.client), r.type === 'encomenda' ? r.state === 'cancelada' ? txt('cancelada: ' + (r.reason || '')) : 'por entregar' : r.type === 'perda' ? txt(r.reason || r.note || '') : r.type === 'compra' && r.note ? txt(r.note) : ''].join(';'));
     return '\ufeff' + ['Data;Tipo;Produto ou despesa;Quantidade;Valor por unidade;Total;Cliente;Estado', ...rows].join('\r\n') + '\r\n';
   }
-  return { key, parseNum, order, summary, missing, forecast, health, series, deliver, undeliver, cancel, reopen, wipe, takeOut, putBack, open, unitCost, toCSV };
+  return { key, parseNum, order, summary, missing, forecast, health, series, deliver, undeliver, cancel, reopen, wipe, takeOut, putBack, linkOf, ship, shipments, open, unitCost, toCSV };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;

@@ -23,8 +23,8 @@ button:disabled{opacity:.45;cursor:default}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 small{display:block;font-size:14px;color:var(--soft)}b{font-weight:600;overflow-wrap:anywhere}
 .go{background:var(--acc);color:#fff;padding:0 20px;min-height:48px}.go:hover{background:var(--acch)}
-.ghost,.sell,#void,#xCancel,#wCancel,#cancel,#pCancel,#mCancel,#kCancel,#ios button,#gForgot,#cYes{background:var(--card);border:1px solid var(--rest);padding:0 16px}
-.ghost:hover,.sell:hover,#void:hover,#xCancel:hover,#wCancel:hover,#cancel:hover,#pCancel:hover,#mCancel:hover,#kCancel:hover{background:var(--bg)}
+.ghost,.sell,#void,#xCancel,#wCancel,#sCancel,#cancel,#pCancel,#mCancel,#kCancel,#ios button,#gForgot,#cYes{background:var(--card);border:1px solid var(--rest);padding:0 16px}
+.ghost:hover,.sell:hover,#void:hover,#xCancel:hover,#wCancel:hover,#sCancel:hover,#cancel:hover,#pCancel:hover,#mCancel:hover,#kCancel:hover{background:var(--bg)}
 .bar{position:fixed;z-index:4;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:#1b3557}
 #app{max-width:1240px;margin:auto;padding:env(safe-area-inset-top,0px) max(16px,env(safe-area-inset-left,0px)) calc(104px + env(safe-area-inset-bottom,0px))}
 header{padding:18px 0 14px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
@@ -66,8 +66,8 @@ h1{font-size:22px;line-height:1.2;font-weight:600;letter-spacing:-.01em;margin:0
 .pick input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;font-size:0}.pick label:focus-within{outline:2px solid var(--link);outline-offset:2px}.pick #pDel{background:none;border:0;color:var(--red);flex-basis:100%}
 .ask{width:100%;margin-top:14px}
 #pCalc{background:var(--upbg);border-radius:8px;padding:12px 14px;display:grid;gap:6px}#pCalc span{display:flex;justify-content:space-between;gap:12px}#pCalc.bad{background:var(--redbg)}
-#pTitle,#wT,#xT{outline:0}#xErr,#wErr,#pErr,#mErr,#err{margin:0;color:var(--red);font-weight:500}#xSave,#wSave,#pSave,#mSave,#save{flex:1}#xCancel,#wCancel,#pCancel,#mCancel,#cancel{min-height:48px}
-#xT,#wT,#pTitle,#kT,#mT,#cT,#dT{font-size:20px;font-weight:600}
+#pTitle,#wT,#sT,#xT{outline:0}#xErr,#wErr,#sErr,#pErr,#mErr,#err{margin:0;color:var(--red);font-weight:500}#xSave,#wSave,#sSave,#pSave,#mSave,#save{flex:1}#xCancel,#wCancel,#sCancel,#pCancel,#mCancel,#cancel{min-height:48px}
+#xT,#wT,#sT,#pTitle,#kT,#mT,#cT,#dT{font-size:20px;font-weight:600}
 @media(pointer:fine){#lCam{display:none}}
 .sell{color:var(--link)}
 .split{display:flex;gap:2px;height:6px;margin-top:16px}.split i{background:var(--rest);border-radius:3px}.split .up,.split .dn{flex:1;background:var(--up)}.split .dn{background:var(--red)}
@@ -113,6 +113,7 @@ form input,form select{width:100%;min-height:48px;border:1px solid light-dark(#8
 .step{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;border:1px solid var(--rest);border-radius:8px;overflow:hidden}.step button{border-radius:0;font-size:22px;min-height:46px;color:var(--link)}.step button:hover{background:var(--bg)}.step button:focus-visible,.step input:focus-visible{outline-offset:-2px}#form .step input{border:0;border-radius:0;text-align:center;font-weight:600;padding:0;min-height:46px;margin:0;width:100%}
 #modeRow button{min-height:40px}#form{gap:10px;margin-top:10px}.chks:not(:has(>:not([hidden]))){display:none}@media(max-width:359px){#picks button{grid-template-columns:30px minmax(0,1fr);gap:8px}#picks .face{width:30px;height:30px;font-size:15px}#picks b{font-size:14px}}.two.one{grid-template-columns:1fr}.more{display:grid;gap:12px;padding:4px 0 2px}#more summary::marker{content:none}#more summary::-webkit-details-marker{display:none}
 .end{position:sticky;bottom:calc(-20px - env(safe-area-inset-bottom,0px));z-index:1;background:var(--card);padding:12px 0 calc(20px + env(safe-area-inset-bottom,0px));margin-bottom:calc(-20px - env(safe-area-inset-bottom,0px))}.end:has(~button:not([hidden])){margin-bottom:0;padding-bottom:12px;bottom:-20px}
+.tags{align-items:center}.tagb{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;font-weight:500;text-decoration:none}a.tagb,.tagb.add{background:var(--card);border:1px solid var(--rest);color:var(--link)}.tagb:disabled{opacity:1}.paste{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}#sPaste,#sOpen{border:1px solid var(--rest);border-radius:8px;color:var(--link);padding:0 16px;min-height:48px}#sOpen{display:grid;place-items:center;text-decoration:none;font-weight:500;overflow-wrap:anywhere}
 .tabs [data-kind]{min-width:0;padding:0 2px}@media(max-width:430px){.tabs [data-kind]{font-size:14px}}
 .duo{display:grid;gap:12px}.osum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}.osum .card{padding:12px}.osum small{font-size:13px}
 .tools{display:grid;gap:12px;margin-bottom:12px}.tools .find{margin:0}#oTabs{margin-top:18px}.cnt{top:-15px;left:auto;right:3px;min-width:22px;height:22px;border-radius:11px;line-height:22px;font-size:13px;box-shadow:0 0 0 2px var(--bg)}.cnt.ok{background:var(--up)}.cnt.off{background:var(--soft)}#oTabs button{position:relative;padding:0 4px;white-space:nowrap}#oWhy{margin:0 0 12px}
@@ -210,8 +211,14 @@ form input,form select{width:100%;min-height:48px;border:1px solid light-dark(#8
 <label>Motivo<select id="wReason"><option>Oferta</option><option>Uso próprio</option><option>Estragado</option><option>Perdido</option><option>Outro motivo</option></select></label>
 <label>Nota, opcional<input id="wNote" autocomplete="off" maxlength="300"></label>
 <p id="wSum" role="status"></p><p id="wErr" role="alert" hidden></p><div class="row"><button type="button" id="wCancel">Cancelar</button><button class="go" id="wSave" type="submit">Tirar do stock</button></div></form></dialog>
+<dialog id="sdlg" aria-labelledby="sT"><h2 id="sT" tabindex="-1">Envio</h2><small id="sWhat"></small><form id="sForm" novalidate>
+<div class="fld"><label for="sLink">Link de envio</label><div class="paste"><input id="sLink" type="url" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="2000" placeholder="https://"><button type="button" id="sPaste">Colar</button></div></div>
+<a id="sOpen" target="_blank" rel="noopener noreferrer" hidden></a>
+<label>Estado<select id="sState"><option value="enviada">Enviada</option><option value="caminho">A caminho</option><option value="levantar">Pronta a levantar</option><option value="recebida">Recebida pelo cliente</option><option value="problema">Problema no envio</option></select></label>
+<small>A app lembra-te no Início se passares 2 dias sem ver este envio. Guarda outra vez depois de o veres, mesmo que esteja igual.</small>
+<p id="sErr" role="alert" hidden></p><div class="row"><button type="button" id="sCancel">Cancelar</button><button class="go" id="sSave" type="submit">Guardar</button></div></form></dialog>
 <dialog id="cdlg" role="alertdialog" aria-labelledby="cT" aria-describedby="cMsg"><h2 id="cT"></h2><p id="cMsg"></p><div class="ask2"><button type="button" class="go" id="cNo"></button><button type="button" id="cYes"></button></div></dialog>
 <div id="toast" role="status" hidden><span id="tMsg"></span><button id="tBtn">Anular</button></div>
-<script charset="utf-8" src="calc.js?v=21"></script>
-<script charset="utf-8" src="store.js?v=21"></script>
-<script charset="utf-8" src="app.js?v=21"></script></body></html>
+<script charset="utf-8" src="calc.js?v=22"></script>
+<script charset="utf-8" src="store.js?v=22"></script>
+<script charset="utf-8" src="app.js?v=22"></script></body></html>
