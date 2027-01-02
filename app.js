@@ -222,7 +222,7 @@ function openMore(id){
 let sending=null;
 function openShip(id){
   const r=find(id);if(!r||busy||!host?.change)return;sending=r;
-  $('sWhat').textContent=`${r.client?r.client+', ':''}${num(r.qty)} × ${r.product}`;$('sLink').value=r.track||'';$('sState').value=SHIP[r.ship]?r.ship:'enviada';$('sSent').value=r.track||r.type==='venda'?Calc.sentOn(r)||today():today();$('sSent').max=today();$('sErr').hidden=true;$('sPaste').hidden=!navigator.clipboard?.readText;
+  $('sWhat').textContent=`${r.client?r.client+', ':''}${num(r.qty)} × ${r.product}`;$('sLink').value=r.track||'';$('sState').value=SHIP[r.ship]?r.ship:'enviada';$('sSent').value=r.track&&Calc.sentOn(r)||today();$('sSent').max=today();$('sErr').hidden=true;$('sPaste').hidden=!navigator.clipboard?.readText;
   shipLink();$('sdlg').showModal();$('sdlg').scrollTop=0;$('sT').focus();
 }
 function shipLink(){const u=Calc.linkOf($('sLink').value);$('sOpen').hidden=!u;if(u){$('sOpen').href=u;$('sOpen').textContent='Abrir '+new URL(u).hostname.replace(/^www\./,'')}else $('sOpen').removeAttribute('href')}
