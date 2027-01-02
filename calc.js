@@ -136,14 +136,20 @@ const Calc = (() => {
     try { const u = new URL(s); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') && !u.username ? u.href : null; } catch { return null; }
   }
   // Envio de uma encomenda ou venda. link null = tirar o envio. shipAt = último dia em que o estado foi visto.
-  function ship(m, id, link, state, date) {
+  // sent = dia em que foi enviada.
+  function ship(m, id, link, state, date, sent) {
     const r = m.get(id); if (!isOpen(r) && r?.type !== 'venda') stop('Este registo já mudou noutro aparelho.');
-    const { track, ship, shipAt, ...x } = r; m.set(id, link ? { ...x, track: link, ship: state, shipAt: date } : x);
+    const { track, ship, shipAt, sent: old, ...x } = r, s = sent || old; m.set(id, link ? { ...x, track: link, ship: state, shipAt: date, ...(s && { sent: s }) } : x);
   }
+  // Dia do envio: o escrito, ou o dia em que a venda foi marcada como entregue, ou o dia em que se juntou o link.
+  const sentOn = r => r.sent || (r.type === 'venda' ? r.date : r.shipAt);
+  const moving = r => !!r.track && r.ship !== 'recebida' && (isOpen(r) || r.type === 'venda');
+  // Dias desde o envio. null se não há envio ou se já chegou.
+  const transit = (r, today) => moving(r) ? Math.max(0, Math.round((Date.parse(today) - Date.parse(sentOn(r))) / 864e5) || 0) : null;
   // Envios a seguir: problemas e levantamentos primeiro, depois os que estão há 2 dias ou mais sem ser vistos.
   function shipments(regs, today) {
     const rank = { problema: 0, levantar: 1 };
-    return regs.filter(r => r.track && r.ship !== 'recebida' && (isOpen(r) || r.type === 'venda')).map(r => ({ ...r, days: Math.round((Date.parse(today) - Date.parse(r.shipAt)) / 864e5) || 0 }))
+    return regs.filter(moving).map(r => ({ ...r, days: Math.round((Date.parse(today) - Date.parse(r.shipAt)) / 864e5) || 0 }))
       .filter(r => r.ship in rank || r.days >= 2).sort((a, b) => (rank[a.ship] ?? 2) - (rank[b.ship] ?? 2) || b.days - a.days);
   }
   // Custo por unidade para prever o lucro: o do stock atual; sem stock, o que está na ficha; senão, o último conhecido.
@@ -166,6 +172,6 @@ const Calc = (() => {
       r.type === 'despesa' ? '' : num((r.total / 100 / r.qty).toFixed(2)), num((r.total / 100).toFixed(2)), txt(r.client), r.type === 'encomenda' ? r.state === 'cancelada' ? txt('cancelada: ' + (r.reason || '')) : 'por entregar' : r.type === 'perda' ? txt(r.reason || r.note || '') : r.type === 'compra' && r.note ? txt(r.note) : ''].join(';'));
     return '\ufeff' + ['Data;Tipo;Produto ou despesa;Quantidade;Valor por unidade;Total;Cliente;Estado', ...rows].join('\r\n') + '\r\n';
   }
-  return { key, parseNum, order, summary, missing, forecast, health, series, deliver, undeliver, cancel, reopen, wipe, takeOut, putBack, linkOf, ship, shipments, open, unitCost, toCSV };
+  return { key, parseNum, order, summary, missing, forecast, health, series, deliver, undeliver, cancel, reopen, wipe, takeOut, putBack, linkOf, ship, sentOn, transit, shipments, open, unitCost, toCSV };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;

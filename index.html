@@ -113,6 +113,7 @@ form input,form select{width:100%;min-height:48px;border:1px solid light-dark(#8
 .step{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;border:1px solid var(--rest);border-radius:8px;overflow:hidden}.step button{border-radius:0;font-size:22px;min-height:46px;color:var(--link)}.step button:hover{background:var(--bg)}.step button:focus-visible,.step input:focus-visible{outline-offset:-2px}#form .step input{border:0;border-radius:0;text-align:center;font-weight:600;padding:0;min-height:46px;margin:0;width:100%}
 #modeRow button{min-height:40px}#form{gap:10px;margin-top:10px}.chks:not(:has(>:not([hidden]))){display:none}@media(max-width:359px){#picks button{grid-template-columns:30px minmax(0,1fr);gap:8px}#picks .face{width:30px;height:30px;font-size:15px}#picks b{font-size:14px}}.two.one{grid-template-columns:1fr}.more{display:grid;gap:12px;padding:4px 0 2px}#more summary::marker{content:none}#more summary::-webkit-details-marker{display:none}
 .end{position:sticky;bottom:calc(-20px - env(safe-area-inset-bottom,0px));z-index:1;background:var(--card);padding:12px 0 calc(20px + env(safe-area-inset-bottom,0px));margin-bottom:calc(-20px - env(safe-area-inset-bottom,0px))}.end:has(~button:not([hidden])){margin-bottom:0;padding-bottom:12px;bottom:-20px}
+.moves .far{margin:0;padding:14px 16px 10px;font-size:14px;font-weight:600;color:var(--soft);background:var(--bg);border-block:1px solid var(--line)}.moves .far:first-child{border-top:0}.days{font-weight:600}
 .tags{align-items:center}.tagb{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;font-weight:500;text-decoration:none}a.tagb,.tagb.add{background:var(--card);border:1px solid var(--rest);color:var(--link)}.tagb:disabled{opacity:1}.paste{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}#sPaste,#sOpen{border:1px solid var(--rest);border-radius:8px;color:var(--link);padding:0 16px;min-height:48px}#sOpen{display:grid;place-items:center;text-decoration:none;font-weight:500;overflow-wrap:anywhere}
 .tabs [data-kind]{min-width:0;padding:0 2px}@media(max-width:430px){.tabs [data-kind]{font-size:14px}}
 .duo{display:grid;gap:12px}.osum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}.osum .card{padding:12px}.osum small{font-size:13px}
@@ -214,11 +215,12 @@ form input,form select{width:100%;min-height:48px;border:1px solid light-dark(#8
 <dialog id="sdlg" aria-labelledby="sT"><h2 id="sT" tabindex="-1">Envio</h2><small id="sWhat"></small><form id="sForm" novalidate>
 <div class="fld"><label for="sLink">Link de envio</label><div class="paste"><input id="sLink" type="url" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="2000" placeholder="https://"><button type="button" id="sPaste">Colar</button></div></div>
 <a id="sOpen" target="_blank" rel="noopener noreferrer" hidden></a>
+<label>Enviada a<input id="sSent" type="date"></label>
 <label>Estado<select id="sState"><option value="enviada">Enviada</option><option value="caminho">A caminho</option><option value="levantar">Pronta a levantar</option><option value="recebida">Recebida pelo cliente</option><option value="problema">Problema no envio</option></select></label>
 <small>A app lembra-te no Início se passares 2 dias sem ver este envio. Guarda outra vez depois de o veres, mesmo que esteja igual.</small>
 <p id="sErr" role="alert" hidden></p><div class="row"><button type="button" id="sCancel">Cancelar</button><button class="go" id="sSave" type="submit">Guardar</button></div></form></dialog>
 <dialog id="cdlg" role="alertdialog" aria-labelledby="cT" aria-describedby="cMsg"><h2 id="cT"></h2><p id="cMsg"></p><div class="ask2"><button type="button" class="go" id="cNo"></button><button type="button" id="cYes"></button></div></dialog>
 <div id="toast" role="status" hidden><span id="tMsg"></span><button id="tBtn">Anular</button></div>
-<script charset="utf-8" src="calc.js?v=22"></script>
-<script charset="utf-8" src="store.js?v=22"></script>
-<script charset="utf-8" src="app.js?v=22"></script></body></html>
+<script charset="utf-8" src="calc.js?v=23"></script>
+<script charset="utf-8" src="store.js?v=23"></script>
+<script charset="utf-8" src="app.js?v=23"></script></body></html>

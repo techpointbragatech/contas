@@ -126,11 +126,14 @@ function orderList(op){
   const why=new Map();gone.forEach(r=>why.set(r.reason,(why.get(r.reason)||0)+1));const top=[...why].sort((a,b)=>b[1]-a[1])[0];
   $('oWhy').hidden=otab!=='canceladas'||gone.length<2;if(top)$('oWhy').textContent=`Motivo mais comum: ${top[0].toLowerCase()} (${top[1]} de ${gone.length}).`;
   const tag=(c,x)=>`<em class="tag ${c}">${esc(x)}</em>`,act=(d,id,x,c='')=>`<button type="button" class="sell ${c}" data-act="${d}" data-id="${esc(id)}">${x}</button>`;
-  $('oList').innerHTML=l.map(r=>{
+  const row=r=>{
     const tags=otab==='abertas'?[r.due?tag(r.late?'bad':r.due===today()?'warn':'',r.late?'Atrasada, era '+short(r.due):r.due===today()?'Entregar hoje':'Entregar até '+short(r.due)):'',r.paid?tag('ok','Já pagou'):r.paid===false?tag('','Por pagar'):'',r.lack?tag('bad',`Faltam ${num(r.lack)} em stock`):'']
       :otab==='entregues'?[tag('','Vendida a '+short(r.date))]:[tag('bad',r.reason),tag('',(r.was==='venda'?'Venda cancelada a ':'Cancelada a ')+short(r.cancelled)),r.refund==='falta'?tag('warn','Falta devolver o dinheiro'):r.refund==='feito'?tag('ok','Dinheiro devolvido'):'',regs.some(x=>x.type==='perda'&&x.ref===r.id)?tag('bad','Produto perdido'):''];
     const inner=`<b>${esc(r.client||r.product)}</b><small>${r.client?esc(r.product)+', ':''}${num(r.qty)} × ${eur(r.total/r.qty)}</small>${r.contact?`<small>${esc(r.contact)}</small>`:''}${r.note||r.why?`<small>${esc([r.note,r.why].filter(Boolean).join('. '))}</small>`:''}`;
-    return `<div class="ord">${otab==='canceladas'?`<div class="om">${inner}</div>`:`<button type="button" class="om" data-edit="${esc(r.id)}" aria-label="Editar: ${esc(r.client||r.product)}">${inner}</button>`}<div class="amt"><strong${otab==='canceladas'?' class="off"':''}>${eur(r.total)}</strong>${otab==='canceladas'?'':gainTxt(r)}</div><div class="tags">${tags.join('')}${otab==='canceladas'?'':shipTags(r,can)}</div>${can?`<div class="oa">${otab==='abertas'?act('void',r.id,'Cancelar','red')+act('done',r.id,'Entregue','main'):otab==='entregues'?act('void',r.id,'Cancelar venda','red')+act('undo',r.id,'Não entregue'):act('wipe',r.id,'Apagar','red')+act('reopen',r.id,'Repor')+(r.refund==='falta'?act('refund',r.id,'Já devolvi','main'):'')}</div>`:''}</div>`}).join('')
+    return `<div class="ord">${otab==='canceladas'?`<div class="om">${inner}</div>`:`<button type="button" class="om" data-edit="${esc(r.id)}" aria-label="Editar: ${esc(r.client||r.product)}">${inner}</button>`}<div class="amt"><strong${otab==='canceladas'?' class="off"':''}>${eur(r.total)}</strong>${otab==='canceladas'?'':gainTxt(r)}</div><div class="tags">${tags.join('')}${otab==='canceladas'?'':shipTags(r,can)}</div>${can?`<div class="oa">${otab==='abertas'?act('void',r.id,'Cancelar','red')+act('done',r.id,'Entregue','main'):otab==='entregues'?act('void',r.id,'Cancelar venda','red')+act('undo',r.id,'Não entregue'):act('wipe',r.id,'Apagar','red')+act('reopen',r.id,'Repor')+(r.refund==='falta'?act('refund',r.id,'Já devolvi','main'):'')}</div>`:''}</div>`};
+  // Envios de outros meses que ainda não chegaram, do mais demorado para o mais recente.
+  const far=otab==='entregues'?regs.filter(r=>r.type==='venda'&&!r.date.startsWith(period)&&Calc.transit(r,today())!==null).filter(hit).sort((a,b)=>Calc.sentOn(a).localeCompare(Calc.sentOn(b))):[];
+  $('oList').innerHTML=l.map(row).join('')+(far.length?`<h3 class="far">Ainda em trânsito, de outros meses (${far.length})</h3>`+far.map(row).join(''):'')
     ||`<div class="empty"><p>${q?'Nada encontrado.':otab==='abertas'?'Não tens encomendas por entregar.':otab==='entregues'?'Sem vendas neste período.':'Sem cancelamentos neste período.'}</p>${!q&&otab==='abertas'?'<button class="go" data-new="encomenda">Registar encomenda</button>':''}</div>`;
 }
 // Faz uma alteração a vários registos de uma vez, com verificação de stock e possibilidade de anular.
@@ -206,20 +209,22 @@ async function putBack(id){
 }
 // Envio: link de seguimento e último estado visto.
 const SHIP={enviada:['Enviada',''],caminho:['A caminho',''],levantar:['Pronta a levantar','warn'],recebida:['Recebida pelo cliente','ok'],problema:['Problema no envio','bad']};
+const dayTag=r=>{const d=Calc.transit(r,today());return d===null?'':`<em class="tag days">${d===0?'Enviada hoje':['levantar','problema'].includes(r.ship)?`Enviada há ${d} ${d===1?'dia':'dias'}`:`${d} ${d===1?'dia':'dias'} em trânsito`}</em>`};
 const shipTags=(r,can)=>{const u=Calc.linkOf(r.track),[n,c]=SHIP[r.ship]||SHIP.enviada;
-  return u?`<button type="button" class="tag tagb ${c}" data-ship="${esc(r.id)}" ${can?'':'disabled'} aria-label="Mudar estado do envio: ${n}">${n}</button><a class="tag tagb" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Ver envio</a>`:can?`<button type="button" class="tag tagb add" data-ship="${esc(r.id)}">Juntar envio</button>`:''};
+  return u?`<button type="button" class="tag tagb ${c}" data-ship="${esc(r.id)}" ${can?'':'disabled'} aria-label="Mudar estado do envio: ${n}">${n}</button>${dayTag(r)}<a class="tag tagb" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Ver envio</a>`:can?`<button type="button" class="tag tagb add" data-ship="${esc(r.id)}">Juntar envio</button>`:''};
 let sending=null;
 function openShip(id){
   const r=find(id);if(!r||busy||!host?.change)return;sending=r;
-  $('sWhat').textContent=`${r.client?r.client+', ':''}${num(r.qty)} × ${r.product}`;$('sLink').value=r.track||'';$('sState').value=SHIP[r.ship]?r.ship:'enviada';$('sErr').hidden=true;$('sPaste').hidden=!navigator.clipboard?.readText;
+  $('sWhat').textContent=`${r.client?r.client+', ':''}${num(r.qty)} × ${r.product}`;$('sLink').value=r.track||'';$('sState').value=SHIP[r.ship]?r.ship:'enviada';$('sSent').value=r.track||r.type==='venda'?Calc.sentOn(r)||today():today();$('sSent').max=today();$('sErr').hidden=true;$('sPaste').hidden=!navigator.clipboard?.readText;
   shipLink();$('sdlg').showModal();$('sdlg').scrollTop=0;$('sT').focus();
 }
 function shipLink(){const u=Calc.linkOf($('sLink').value);$('sOpen').hidden=!u;if(u){$('sOpen').href=u;$('sOpen').textContent='Abrir '+new URL(u).hostname.replace(/^www\./,'')}else $('sOpen').removeAttribute('href')}
 async function saveShip(ev){
   ev.preventDefault();if(busy)return;const r=sending,t=$('sLink').value.trim(),u=Calc.linkOf(t),bad=m=>{$('sErr').textContent=m;$('sErr').hidden=false;$('sLink').focus()};
   if(!u&&(t||!r.track))return bad('Cola o link completo, a começar por https://');
+  const d=$('sSent').value;if(u&&(!/^\d{4}-\d\d-\d\d$/.test(d)||d>today())){$('sErr').textContent='Escolhe o dia do envio, até hoje.';$('sErr').hidden=false;return $('sSent').focus()}
   busy=true;$('sSave').disabled=true;
-  try{const back=await run(m=>Calc.ship(m,r.id,u,$('sState').value,today()),u?'Guardar envio':'Tirar envio');$('sdlg').close();toast(u?'Envio guardado':'Envio retirado',back)}
+  try{const back=await run(m=>Calc.ship(m,r.id,u,$('sState').value,today(),d),u?'Guardar envio':'Tirar envio');$('sdlg').close();toast(u?'Envio guardado':'Envio retirado',back)}
   catch(e){bad(saveErr(e))}finally{busy=false;$('sSave').disabled=false}
 }
 // Gráfico de vendas, gastos e lucro. Tocar numa coluna mostra os valores dessa semana ou mês na legenda.
