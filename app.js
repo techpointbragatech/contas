@@ -64,7 +64,7 @@ function render(){
   $('sSold').textContent=(s.sold?`Custou-te ${eur(s.cogs)}`:'Ainda sem vendas')+(s.lost?`, mais ${eur(s.lost)} de produtos que saíram sem venda`:'');
   $('sProfit').textContent=s.sold?`${num(Math.round(s.profit/s.sold*1000)/10)}% do que vendeste`:s.spent?'Ainda sem vendas neste período':'Sem movimentos neste período';
   $('fStock').textContent=eur(s.stockValue);
-  cashCard();graph();months();const op=Calc.open([...regs,...orders],today());tasks(op);orderList(op);
+  cashCard();buyTab();graph();months();const op=Calc.open([...regs,...orders],today());tasks(op);orderList(op);
   const bad=Calc.missing(regs);
   if(bad.total)note(`Há vendas sem stock suficiente: ${[...new Set(bad.list.map(x=>x.product))].join(', ')}. O lucro está acima do real até registares a compra em falta.`);else if(!stale)note('');
   chart();
@@ -286,8 +286,20 @@ async function saveCash(ev){
   try{await host.change(m=>{if(v===null)m.delete('caixa');else m.set('caixa',{id:'caixa',type:'caixa',start:v})},'Alterar dinheiro do início');$('mdlg').close();toast('Dinheiro do início guardado')}
   catch(e){bad(saveErr(e))}finally{busy=false;$('mSave').disabled=false}
 }
-const VIEWS=['inicio','encomendas','produtos','movimentos'];
-function show(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'inicio';VIEWS.forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x)[x===v?'setAttribute':'removeAttribute']('aria-current','page')});scrollTo(0,0);fill()}
+// Aba Comprar: o que repor, com o dinheiro que há, e ideias de produtos com procura.
+function buyTab(){
+  const cash=Math.max(0,Calc.health(regs,caixa,today()).cash),L=Calc.advice(regs,orders,today(),cash),add=n=>host?.change?`<button type="button" class="sell" data-buy="${esc(n)}">Registar compra</button>`:'';
+  const S={repor:['bad','Repor'],novo:['','Ainda sem vendas'],parado:['warn','Parado'],ok:['ok','Tens que chegue'],fim:['','Acabou']};
+  const say=x=>x.state==='repor'?`Vendeste ${num(x.sold)} em 14 dias${x.sale&&x.unit?`, a ${eur(x.sale)} cada em média, com ${eur(x.sale-x.unit)} de lucro`:''}. ${x.free>0?x.free===1?'Só tens 1 livre.':`Só tens ${num(x.free)} livres.`:'Já não tens nenhuma unidade livre.'}`
+    :x.state==='ok'?`Tens ${units(x.free)} livres e vendeste ${num(x.sold)} em 14 dias.`:x.state==='novo'?`Tens ${units(x.free)}. Vê se já está anunciado, com boas fotos.`:x.state==='parado'?`Tens ${units(x.free)} sem vendas há 14 dias. Baixa o preço ou vende em conjunto antes de comprar mais.`:'Sem stock e sem vendas recentes.';
+  $('bCash').textContent=eur(cash);
+  $('bStock').innerHTML=L.map(x=>{const [c,n]=S[x.state];return `<div class="idea"><div class="ih"><b>${esc(x.name)}</b><em class="tag ${c}">${n}</em></div><p>${say(x)}</p>${x.qty?`<dl><div><dt>Comprar</dt><dd>${num(x.qty)} un.</dd></div><div><dt>Custa cerca de</dt><dd>${x.unit?eur(x.cost):'–'}</dd></div><div><dt>Já dá para</dt><dd>${num(x.can)} un.</dd></div></dl>${add(x.name)}`:''}</div>`}).join('')||'<p class="empty">Regista a primeira compra para veres o que repor.</p>';
+  $('bWhen').textContent='Pesquisa de '+IDEIAS.when.split('-').reverse().join('/')+'. As modas mudam depressa.';
+  $('bIdeas').innerHTML=IDEIAS.list.map(x=>`<div class="idea"><div class="ih"><b>${esc(x.name)}</b><em class="tag ${x.tone}">${esc(x.level)}</em></div><p>${esc(x.why)}</p><dl><div><dt>Nas lojas</dt><dd>${esc(x.shop)}</dd></div><div><dt>Compra até</dt><dd>${eur(x.buy)}</dd></div><div><dt>Vende a</dt><dd>${eur(x.sell)}</dd></div></dl><p class="care">${esc(x.care)}</p><p class="src">${x.links.map(([n,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n)}</a>`).join('')}</p>${add(x.name)}</div>`).join('');
+  $('bAvoid').innerHTML=IDEIAS.avoid.map(([n,w])=>`<div><b>${esc(n)}</b><small>${esc(w)}</small></div>`).join('');
+}
+const VIEWS=['inicio','encomendas','produtos','comprar','movimentos'];
+function show(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'inicio';VIEWS.forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x)[x===v?'setAttribute':'removeAttribute']('aria-current','page')});document.body.classList.toggle('noper',v==='comprar');scrollTo(0,0);fill()}
 function shift(d){if(period.length===4)period=String(+period+d);else{const [y,m]=period.split('-');const t=new Date(+y,m-1+d,1);period=t.getFullYear()+'-'+pad(t.getMonth()+1)}render()}
 
 function openForm(type,r,fields){
@@ -445,6 +457,7 @@ function tryRestore(){if(!pending||!ready)return;const p=pending,r=find(p.edit.i
 
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;if($('aList').contains(b))$('adlg').close();
   if(b.id==='plus')$('kdlg').showModal();
+  else if(d.buy)openForm('compra',null,{product:d.buy,qty:'',mode:'total',value:'',date:today()});
   else if(d.new){$('kdlg').close();openForm(d.new)}
   else if(d.g){const i=+d.g;gOver=null;gPick=gPick?.i===i?null:{p:period,i};graph.show()}
   else if(d.kind){kind=d.kind;$('q').value='';render()}

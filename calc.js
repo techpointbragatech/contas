@@ -177,6 +177,20 @@ const Calc = (() => {
     return { list, reserved, count: list.length, value: list.reduce((s, r) => s + r.total, 0) };
   }
 
+  // O que comprar, produto a produto. free = stock sem o que está reservado; sold = vendido nos últimos 14 dias.
+  // Repor quando o stock livre não chega para uma semana ao ritmo atual. Sugestão: metade do que se vendeu nesses 14 dias.
+  function advice(regs, orders, today, cash) {
+    const from = new Date(Date.parse(today) - 13 * 864e5).toISOString().slice(0, 10), held = open([...regs, ...orders], today).reserved, past = regs.filter(r => r.date <= today);
+    const rank = { repor: 0, novo: 1, parado: 1, ok: 2, fim: 3 };
+    return summary(past, '').products.map(p => {
+      const mine = past.filter(r => key(r.product) === p.key), sales = mine.filter(r => r.type === 'venda' && r.date >= from);
+      const sold = sales.reduce((n, r) => n + mil(r.qty), 0) / 1000, income = sales.reduce((n, r) => n + r.total, 0), free = (mil(p.stock) - mil(held.get(p.key))) / 1000;
+      const first = mine.reduce((d, r) => r.date < d ? r.date : d, today), state = sold ? free < sold / 2 ? 'repor' : 'ok' : free > 0 ? first >= from ? 'novo' : 'parado' : 'fim';
+      const qty = state === 'repor' ? Math.max(1, Math.ceil(sold / 2 - Math.max(0, free))) : 0, unit = p.unitCost;
+      return { key: p.key, name: p.name, free, sold, state, qty, cost: Math.round(qty * (unit || 0)), can: unit > 0 ? Math.min(qty, Math.floor(Math.max(0, cash) / unit)) : qty, sale: sold ? income / sold : null, unit };
+    }).sort((a, b) => rank[a.state] - rank[b.state] || b.sold - a.sold);
+  }
+
   function toCSV(regs) {
     const txt = s => { s = String(s ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
     const num = n => String(n).replace('.', ',');
@@ -184,6 +198,6 @@ const Calc = (() => {
       r.type === 'despesa' ? '' : num((r.total / 100 / r.qty).toFixed(2)), num((r.total / 100).toFixed(2)), txt(r.client), r.type === 'encomenda' ? r.state === 'cancelada' ? txt('cancelada: ' + (r.reason || '')) : 'por entregar' : r.type === 'perda' ? txt(r.reason || r.note || '') : r.type === 'compra' && r.note ? txt(r.note) : ''].join(';'));
     return '\ufeff' + ['Data;Tipo;Produto ou despesa;Quantidade;Valor por unidade;Total;Cliente;Estado', ...rows].join('\r\n') + '\r\n';
   }
-  return { key, parseNum, order, summary, missing, forecast, health, series, deliver, undeliver, finish, unfinish, cancel, reopen, wipe, takeOut, putBack, linkOf, isPending, ship, sentOn, transit, shipments, open, unitCost, toCSV };
+  return { key, parseNum, order, summary, missing, forecast, health, series, deliver, undeliver, finish, unfinish, cancel, reopen, wipe, takeOut, putBack, linkOf, isPending, ship, sentOn, transit, shipments, open, unitCost, advice, toCSV };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;
