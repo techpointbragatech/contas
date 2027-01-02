@@ -64,8 +64,8 @@ const Calc = (() => {
     return { cost, profit: price - cost, margin: price > 0 ? (price - cost) / price * 100 : null, all: Math.round(price * p.stock) - p.stockValue };
   }
 
-  // Uma venda com link de envio só conta como dinheiro na mão quando o cliente a recebe. Sem link, conta logo.
-  const isPending = r => r.type === 'venda' && !!linkOf(r.track) && r.ship !== 'recebida';
+  // Uma venda só conta como dinheiro na mão depois de finalizada à mão. done = dia em que foi finalizada.
+  const isPending = r => r.type === 'venda' && !r.done;
 
   // Situação da loja desde o início até hoje. waiting = vendas por receber; cash = dinheiro disponível: início + vendas - compras - despesas - por receber.
   function health(regs, start, today) {
@@ -96,7 +96,16 @@ const Calc = (() => {
   // Uma venda que afinal ainda não foi entregue volta às encomendas por entregar.
   function undeliver(m, id) {
     const r = m.get(id); if (r?.type !== 'venda') stop('Esta venda já mudou noutro aparelho.');
-    const { ordered, ...x } = r; m.set(id, { ...x, type: 'encomenda', state: 'aberta', date: ordered || r.date });
+    const { ordered, done, ...x } = r; m.set(id, { ...x, type: 'encomenda', state: 'aberta', date: ordered || r.date });
+  }
+  // Finalizar: o cliente recebeu e o dinheiro já está disponível. Se houver envio, deixa de estar em trânsito.
+  function finish(m, id, date) {
+    const r = m.get(id); if (!r || !isPending(r)) stop('Esta venda já mudou noutro aparelho.');
+    m.set(id, { ...r, done: date, ...(r.track && { ship: 'recebida', shipAt: date }) });
+  }
+  function unfinish(m, id) {
+    const r = m.get(id); if (r?.type !== 'venda' || !r.done) stop('Esta venda já mudou noutro aparelho.');
+    const { done, ...x } = r; m.set(id, x);
   }
   // o: qty (null = tudo), reason, why, date, now, back (voltou ao stock), cost, refund (null, 'falta' ou 'feito'), ids (três ids novos).
   function cancel(m, id, o) {
@@ -146,7 +155,7 @@ const Calc = (() => {
   }
   // Dia do envio: o escrito, ou o dia em que a venda foi marcada como entregue, ou o dia em que se juntou o link.
   const sentOn = r => r.sent || (r.type === 'venda' ? r.date : r.shipAt);
-  const moving = r => !!r.track && r.ship !== 'recebida' && (isOpen(r) || r.type === 'venda');
+  const moving = r => !!r.track && !r.done && r.ship !== 'recebida' && (isOpen(r) || r.type === 'venda');
   // Dias desde o envio. null se não há envio ou se já chegou.
   const transit = (r, today) => moving(r) ? Math.max(0, Math.round((Date.parse(today) - Date.parse(sentOn(r))) / 864e5) || 0) : null;
   // Envios a seguir: problemas e levantamentos primeiro, depois os que estão há 2 dias ou mais sem ser vistos.
@@ -175,6 +184,6 @@ const Calc = (() => {
       r.type === 'despesa' ? '' : num((r.total / 100 / r.qty).toFixed(2)), num((r.total / 100).toFixed(2)), txt(r.client), r.type === 'encomenda' ? r.state === 'cancelada' ? txt('cancelada: ' + (r.reason || '')) : 'por entregar' : r.type === 'perda' ? txt(r.reason || r.note || '') : r.type === 'compra' && r.note ? txt(r.note) : ''].join(';'));
     return '\ufeff' + ['Data;Tipo;Produto ou despesa;Quantidade;Valor por unidade;Total;Cliente;Estado', ...rows].join('\r\n') + '\r\n';
   }
-  return { key, parseNum, order, summary, missing, forecast, health, series, deliver, undeliver, cancel, reopen, wipe, takeOut, putBack, linkOf, isPending, ship, sentOn, transit, shipments, open, unitCost, toCSV };
+  return { key, parseNum, order, summary, missing, forecast, health, series, deliver, undeliver, finish, unfinish, cancel, reopen, wipe, takeOut, putBack, linkOf, isPending, ship, sentOn, transit, shipments, open, unitCost, toCSV };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;

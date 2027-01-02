@@ -98,6 +98,8 @@ function tasks(op){
     if(need.has(p.key))continue;const free=Math.round((p.stock-(op.reserved.get(p.key)||0))*1000)/1000,min=metas.get(p.key)?.min;
     if(Number.isFinite(min)?free<=min:free<=0&&regs.some(r=>r.type==='venda'&&r.date>=since&&Calc.key(r.product)===p.key))T.push(['',free>0?`${p.name}: só ${free===1?'resta 1':'restam '+num(free)}`:`${p.name}: sem stock livre`,'Está na altura de comprar mais',`data-prod="${esc(p.key)}"`]);
   }
+  const ended=regs.filter(r=>Calc.isPending(r)&&r.ship==='recebida');
+  if(ended.length)T.push(['',ended.length===1?'1 venda pronta a finalizar':ended.length+' vendas prontas a finalizar',`O cliente já recebeu: ${who(ended)}`,'data-otab="entregues"']);
   const ships=Calc.shipments([...regs,...orders],t);
   for(const r of ships.slice(0,3)){const w=r.client||r.product,d=r.days===0?'hoje':r.days===1?'ontem':`há ${r.days} dias`;
     T.push(r.ship==='problema'?['bad','Problema no envio',`${w}, visto ${d}`,`data-ship="${esc(r.id)}"`]:r.ship==='levantar'?['','Pronta a levantar',`${w}, visto ${d}`,`data-ship="${esc(r.id)}"`]:['','Ver novidades do envio',`${w}, sem ver ${d}`,`data-ship="${esc(r.id)}"`])}
@@ -130,10 +132,10 @@ function orderList(op){
     const tags=otab==='abertas'?[r.due?tag(r.late?'bad':r.due===today()?'warn':'',r.late?'Atrasada, era '+short(r.due):r.due===today()?'Entregar hoje':'Entregar até '+short(r.due)):'',r.paid?tag('ok','Já pagou'):r.paid===false?tag('','Por pagar'):'',r.lack?tag('bad',`Faltam ${num(r.lack)} em stock`):'']
       :otab==='entregues'?[tag('plain','Vendida a '+short(r.date))]:[tag('bad',r.reason),tag('',(r.was==='venda'?'Venda cancelada a ':'Cancelada a ')+short(r.cancelled)),r.refund==='falta'?tag('warn','Falta devolver o dinheiro'):r.refund==='feito'?tag('ok','Dinheiro devolvido'):'',regs.some(x=>x.type==='perda'&&x.ref===r.id)?tag('bad','Produto perdido'):''];
     const inner=`<b>${esc(r.client||r.product)}</b><small>${r.client?esc(r.product)+', ':''}${num(r.qty)} × ${eur(r.total/r.qty)}</small>${r.contact?`<small>${esc(r.contact)}</small>`:''}${r.note||r.why?`<small>${esc([r.note,r.why].filter(Boolean).join('. '))}</small>`:''}`;
-    return `<div class="ord">${otab==='canceladas'?`<div class="om">${inner}</div>`:`<button type="button" class="om" data-edit="${esc(r.id)}" aria-label="Editar: ${esc(r.client||r.product)}">${inner}</button>`}<div class="amt"><strong${otab==='canceladas'?' class="off"':''}>${eur(r.total)}</strong>${otab==='canceladas'?'':gainTxt(r)}</div><div class="tags">${tags.join('')}${otab==='canceladas'?'':shipTags(r)}</div>${can||r.track?`<div class="oa">${otab!=='canceladas'?(can&&otab==='abertas'?act('done',r.id,'Entregue','main'):'')+shipBtn(r,can)+(can&&otab==='entregues'&&r.track?`<button type="button" class="sell" data-ship="${esc(r.id)}">Mudar estado</button>`:'')+(can?`<button type="button" class="sell dots" data-more="${esc(r.id)}" aria-label="Mais opções: ${esc(r.client||r.product)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>`:''):!can?'':act('wipe',r.id,'Apagar','red')+act('reopen',r.id,'Repor')+(r.refund==='falta'?act('refund',r.id,'Já devolvi','main'):'')}</div>`:''}</div>`};
-  // Envios de outros meses que ainda não chegaram, do mais demorado para o mais recente.
-  const far=otab==='entregues'?regs.filter(r=>r.type==='venda'&&!r.date.startsWith(period)&&Calc.transit(r,today())!==null).filter(hit).sort((a,b)=>Calc.sentOn(a).localeCompare(Calc.sentOn(b))):[];
-  $('oList').innerHTML=l.map(row).join('')+(far.length?`<h3 class="far">Ainda em trânsito, de outros meses (${far.length})</h3>`+far.map(row).join(''):'')
+    return `<div class="ord">${otab==='canceladas'?`<div class="om">${inner}</div>`:`<button type="button" class="om" data-edit="${esc(r.id)}" aria-label="Editar: ${esc(r.client||r.product)}">${inner}</button>`}<div class="amt"><strong${otab==='canceladas'?' class="off"':''}>${eur(r.total)}</strong>${otab==='canceladas'?'':gainTxt(r)}</div><div class="tags">${tags.join('')}${otab==='canceladas'?'':shipTags(r)}</div>${can||r.track?`<div class="oa">${otab!=='canceladas'?(can&&otab==='abertas'?act('done',r.id,'Entregue','main'):'')+shipBtn(r,can)+(can&&otab==='entregues'&&Calc.isPending(r)?act('finish',r.id,'Finalizar','main'):'')+(can?`<button type="button" class="sell dots" data-more="${esc(r.id)}" aria-label="Mais opções: ${esc(r.client||r.product)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>`:''):!can?'':act('wipe',r.id,'Apagar','red')+act('reopen',r.id,'Repor')+(r.refund==='falta'?act('refund',r.id,'Já devolvi','main'):'')}</div>`:''}</div>`};
+  // Vendas de outros meses ainda por finalizar, com ou sem link, da mais antiga para a mais recente.
+  const far=otab==='entregues'?regs.filter(r=>r.type==='venda'&&!r.date.startsWith(period)&&Calc.isPending(r)).filter(hit).sort((a,b)=>Calc.sentOn(a).localeCompare(Calc.sentOn(b))):[];
+  $('oList').innerHTML=l.map(row).join('')+(far.length?`<h3 class="far">Por finalizar, de outros meses (${far.length})</h3>`+far.map(row).join(''):'')
     ||`<div class="empty"><p>${q?'Nada encontrado.':otab==='abertas'?'Não tens encomendas por entregar.':otab==='entregues'?'Sem vendas neste período.':'Sem cancelamentos neste período.'}</p>${!q&&otab==='abertas'?'<button class="go" data-new="encomenda">Registar encomenda</button>':''}</div>`;
 }
 // Faz uma alteração a vários registos de uma vez, com verificação de stock e possibilidade de anular.
@@ -151,8 +153,10 @@ async function act(what,id){
   const r=find(id);if(!r||busy||!host?.change)return;const name=`${r.client?r.client+', ':''}${num(r.qty)} × ${r.product}, ${eur(r.total)}.`;
   if(what==='void')return openVoid(r);
   const [title,text,yes,edit,msg,done]={
-    done:['Marcar como entregue?',name+' Fica registada como venda com a data de hoje.','Sim, foi entregue',m=>Calc.deliver(m,id,today(),Date.now()),'Entregar encomenda','Encomenda entregue'],
+    done:['Marcar como entregue?',name+' Fica registada como venda com a data de hoje. O dinheiro fica em “Por receber” até a finalizares.','Sim, foi entregue',m=>Calc.deliver(m,id,today(),Date.now()),'Entregar encomenda','Encomenda entregue'],
     undo:['Ainda não foi entregue?',name+' Volta para “Por entregar” e só conta nas vendas quando a marcares como entregue.','Passar para Por entregar',m=>Calc.undeliver(m,id),'Passar para por entregar','Voltou para Por entregar'],
+    finish:['Finalizar esta venda?',`${name} Confirma só se o cliente já recebeu e o dinheiro já é teu: ${eur(r.total)} passam de “Por receber” para disponível.`,'Sim, finalizar',m=>Calc.finish(m,id,today()),'Finalizar venda',`Finalizada. Mais ${eur(r.total)} disponíveis`],
+    unfinish:['Voltar a pôr por finalizar?',`${name} ${eur(r.total)} voltam para “Por receber”.`,'Pôr por finalizar',m=>Calc.unfinish(m,id),'Pôr venda por finalizar','Voltou a ficar por finalizar'],
     reopen:[r.was==='venda'?'Repor esta venda?':'Repor esta encomenda?',name+(r.was==='venda'?' Volta a contar nas vendas e sai do stock.':' Volta às encomendas por entregar.')+' Os custos registados com o cancelamento são apagados.','Repor',m=>Calc.reopen(m,id),'Repor registo cancelado',r.was==='venda'?'Venda reposta':'Encomenda reposta'],
     refund:['Já devolveste o dinheiro?',name,'Sim, já devolvi',m=>{const x=m.get(id);if(x)m.set(id,{...x,refund:'feito'})},'Dinheiro devolvido','Devolução registada'],
     wipe:['Apagar este cancelamento?',name+' Desaparece do histórico, com os custos e as perdas ligados a ele.','Apagar',m=>Calc.wipe(m,id),'Apagar cancelamento','Cancelamento apagado']}[what];
@@ -210,19 +214,13 @@ async function putBack(id){
 // Envio: link de seguimento e último estado visto.
 const SHIP={enviada:['Enviada',''],caminho:['A caminho',''],levantar:['Pronta a levantar','warn'],recebida:['Recebida pelo cliente','ok'],problema:['Problema no envio','bad']};
 const dayTag=r=>{const d=Calc.transit(r,today());return d===null?'':`<em class="tag days">${d===0?'Enviada hoje':['levantar','problema'].includes(r.ship)?`Enviada há ${d} ${d===1?'dia':'dias'}`:`${d} ${d===1?'dia':'dias'} em trânsito`}</em>`};
-const shipTags=r=>{if(!Calc.linkOf(r.track))return'';const [n,c]=SHIP[r.ship]||SHIP.enviada;return `<em class="tag ${c}">${n}</em>${dayTag(r)}`};
-const shipBtn=(r,can)=>{const u=Calc.linkOf(r.track);return u?`<a class="sell" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Ver envio</a>`:can?`<button type="button" class="sell" data-ship="${esc(r.id)}">Juntar envio</button>`:''};
-// Marca o envio como recebido: o valor passa de "Por receber" para disponível.
-async function received(id){
-  const r=find(id);if(!r||busy)return;busy=true;
-  try{toast(`Recebida. Mais ${eur(r.total)} disponíveis`,await run(m=>Calc.ship(m,id,r.track,'recebida',today()),'Envio recebido'))}
-  catch(e){toast(saveErr(e))}finally{busy=false}
-}
+const shipTags=r=>{if(r.done)return `<em class="tag ok">Finalizada a ${short(r.done)}</em>`;if(!Calc.linkOf(r.track))return r.type==='venda'?'<em class="tag">Sem link de envio</em>':'';const [n,c]=SHIP[r.ship]||SHIP.enviada;return `<em class="tag ${c}">${n}</em>${dayTag(r)}`};
+const shipBtn=(r,can)=>{const u=Calc.linkOf(r.track);return u?`<a class="sell" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Ver envio</a>`:can&&!r.done?`<button type="button" class="sell" data-ship="${esc(r.id)}">Juntar envio</button>`:''};
 // Ações menos usadas de uma encomenda ou venda, numa janela à parte.
 function openMore(id){
   const r=find(id);if(!r)return;const sale=r.type==='venda',b=(d,x,c='')=>`<button type="button" class="sell ${c}" ${d}>${x}</button>`,i=esc(id);
   $('aT').textContent=r.client||r.product;$('aWhat').textContent=`${num(r.qty)} × ${r.product}, ${eur(r.total)}`;
-  $('aList').innerHTML=b(`data-edit="${i}"`,sale?'Editar venda':'Editar encomenda')+(r.track&&!sale?b(`data-ship="${i}"`,'Mudar estado do envio'):'')+(Calc.isPending(r)?b(`data-got="${i}"`,'Cliente já recebeu'):'')+(sale?b(`data-act="undo" data-id="${i}"`,'Ainda não foi entregue'):'')+b(`data-act="void" data-id="${i}"`,sale?'Cancelar venda':'Cancelar encomenda','red');
+  $('aList').innerHTML=b(`data-edit="${i}"`,sale?'Editar venda':'Editar encomenda')+(r.track&&!r.done?b(`data-ship="${i}"`,'Mudar estado do envio'):'')+(sale&&r.done?b(`data-act="unfinish" data-id="${i}"`,'Voltar a pôr por finalizar'):'')+(sale?b(`data-act="undo" data-id="${i}"`,'Ainda não foi entregue'):'')+b(`data-act="void" data-id="${i}"`,sale?'Cancelar venda':'Cancelar encomenda','red');
   $('adlg').showModal();
 }
 let sending=null;
@@ -275,7 +273,7 @@ function cashCard(){
   $('hTone').textContent=t==='pos'?'Estás com lucro':t==='neg'?'Estás com prejuízo':'Sem lucro nem prejuízo';$('hTone').className=t;
   $('hProfit').textContent=eur(Math.abs(h.profit));$('hProfit').className=t;
   $('hInv').textContent=eur(Math.max(0,h.cash));$('hInv').className=can?'pos':'neg';
-  $('hWait').hidden=!h.waiting;$('hWaitV').textContent=eur(h.waiting);$('hWaitN').textContent=h.pending===1?'1 envio a caminho':h.pending+' envios a caminho';
+  $('hWait').hidden=!h.waiting;$('hWaitV').textContent=eur(h.waiting);$('hWaitN').textContent=h.pending===1?'1 venda por finalizar':h.pending+' vendas por finalizar';
   $('hWhy').textContent=can?h.waiting?'Já sem o que está por receber.':'É o dinheiro que sobra depois de pagares as compras e as despesas.':h.waiting&&h.cash+h.waiting>0?'Neste momento o dinheiro está todo por receber.':h.cash+h.waiting===0?'As vendas pagaram o que gastaste, mas ainda não sobra dinheiro.':`Ainda te faltam ${eur(-h.cash-h.waiting)} em vendas para recuperares o que gastaste.`;
   $('hSum').innerHTML=(caixa===null?'':`<span>Dinheiro no início <b>${eur(caixa)}</b></span>`)+`<span>Vendas <b>${h.sold?'+':''}${eur(h.sold)}</b></span><span>Compras e despesas <b>${h.spent?'−':''}${eur(h.spent)}</b></span>`+(h.waiting?`<span>Por receber <b>−${eur(h.waiting)}</b></span>`:'')+(h.stock?`<span>Parado em stock <b>${eur(h.stock)}</b></span>`:'');
   $('hEdit').hidden=!host?.change;$('hEdit').textContent=caixa===null?'Pôr o dinheiro com que comecei':'Mudar o dinheiro do início';
@@ -371,7 +369,7 @@ async function submit(ev){
   const order=type==='encomenda'||notSent(),client=$('client').value.trim().replace(/\s+/g,' '),due=$('due').value;if(type==='encomenda'&&!id&&!client)return fail('Escreve o nome do cliente.','client');
   const old=find(id),ref=id?col.doc(id):col.doc();
   const {id:_,...was}=old||{},body={...was,type,product,qty,total,date,created:old?.created||Date.now()};
-  if(order)Object.assign(body,{type:'encomenda',state:'aberta',client,contact:$('contact').value.trim(),due,note:$('memo').value.trim(),paid:$('paid').checked});else if(type==='compra'){const n=$('memo').value.trim();if(n)body.note=n;else delete body.note}else if(type==='venda'){if(client)body.client=client;else delete body.client}
+  if(order)delete body.done;if(order)Object.assign(body,{type:'encomenda',state:'aberta',client,contact:$('contact').value.trim(),due,note:$('memo').value.trim(),paid:$('paid').checked});else if(type==='compra'){const n=$('memo').value.trim();if(n)body.note=n;else delete body.note}else if(type==='venda'){if(client)body.client=client;else delete body.client}
   const s=order?null:shortBy([...regs.filter(r=>r.id!==ref.id),{...body,id:ref.id}]);
   if(s)return fail(`Stock insuficiente de “${s.product}” (em falta: ${num(s.qty)}) em ${s.date.split('-').reverse().join('/')}. Regista primeiro a compra ou corrige a quantidade.`);
   busy=true;$('save').disabled=true;
@@ -454,7 +452,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if(d.step)step(+d.step);
   else if(d.mode)setMode(d.mode);
   else if(d.more)openMore(d.more);
-  else if(d.got)received(d.got);
   else if(d.ship)openShip(d.ship);
   else if(d.take)openTake(d.take);
   else if(d.out)putBack(d.out);
